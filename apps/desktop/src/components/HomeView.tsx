@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { useAppContext } from "../context/AppContext";
 import { Icon } from "./Icon";
+import { TransferPanel } from "./TransferPanel";
+import { formatBytes } from "../transferProgress";
 import { invokeCommand, isTauriRuntime } from "../tauri";
 import { copyTextToClipboard } from "../context/helpers";
 import type { DeviceDto } from "../types";
@@ -28,15 +30,15 @@ function DeviceAvatar({ name, online }: { name: string; online: boolean }) {
  * ② 设备即操作（点「发送」选文件即发；拖文件到行上松手即发）
  * ③ 底部文本发送条（打字 ⌘↩ 直发）
  */
-export function HomeView() {
+export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
   const {
     nearbyDevices,
+    selectedDevice, selectedPaths, manualPaths, pickFiles, pickFolders, removePath, clearQueue, plan, scanStatus, transfers, localBridgePendingActions, respondLocalBridgePendingAction,
     trustedDevices,
     receiveSession,
     startReceive,
     stopReceive,
     receiveStatus,
-    selectedDeviceId,
     setSelectedDeviceId,
     sendDroppedPathsTo,
     sendCurrentTransfer,
@@ -61,6 +63,7 @@ export function HomeView() {
   const [text, setText] = useState("");
   const [codeOpen, setCodeOpen] = useState(false);
   const [bundleOpen, setBundleOpen] = useState(false);
+  const [plusOpen, setPlusOpen] = useState(false);
 
   // ⌘V 粘贴进文本框
   useEffect(() => {
@@ -113,16 +116,19 @@ export function HomeView() {
   };
 
   const submitText = async () => {
-    if (text.trim().length === 0) return;
-    setSelectedDeviceId(selectedDeviceId);
-    await sendCurrentTransfer(text);
+    if (!text.trim() && selectedPaths.length === 0 && !manualPaths.trim()) return;
+    await sendCurrentTransfer(text.trim() ? text : undefined);
     setText("");
   };
 
-  const target = nearbyDevices.find((device) => device.id === selectedDeviceId) ?? null;
+  const target = selectedDevice;
 
   return (
-    <div className="home-view">
+    <div className="home-view studio-home">
+      <div className="studio-stream-scroll">
+      <div className="studio-context"><div><strong>{target ? `与 ${aliasById.get(target.id) ?? target.name} 的传输流` : "传输动态"}</strong><small>{target ? "已配对设备" : "选择设备或使用连接码"}</small></div><span className="studio-context-tag"><Icon name="shield" /> 本地优先</span></div>
+      <TransferPanel section="activity" onClose={() => undefined} />
+      {localBridgePendingActions.map(action => <section key={`${action.client_id}:${action.request_id}:${action.action_kind}`} className="tp-card is-decision"><div className="studio-approval-tag"><Icon name="plug" /> Local Bridge · 待处理</div><div className="tp-card-title">{action.client_display_name} · {action.action_kind}</div><div className="tp-actions"><button className="btn-mini" disabled={busy !== null} onClick={() => void respondLocalBridgePendingAction(action, false)} type="button">拒绝</button><button className="btn-mini is-primary" disabled={busy !== null} onClick={() => void respondLocalBridgePendingAction(action, true)} type="button">允许</button></div></section>)}
       {/* 接收卡：收件开关 + 码常驻可见 */}
       <section className="receive-card">
         {receiveSession ? (
@@ -186,7 +192,7 @@ export function HomeView() {
       </section>
 
       {/* 设备列表：点发送 / 拖文件到行 */}
-      <section className="home-devices">
+      {showDevices && <section className="home-devices">
         <div className="page-section-title">
           {dragActive ? "拖到设备上松手即发" : "附近的设备"}
         </div>
@@ -259,8 +265,10 @@ export function HomeView() {
             )}
           </div>
         )}
-      </section>
+      </section>}
 
+      <div className="studio-history-head"><span>最近传输</span><button className="btn-mini" onClick={() => setMode("transfers")} type="button">查看全部 <Icon name="chevron-right" /></button></div>
+      {transfers.length === 0 ? <div className="studio-quiet"><Icon name="inbox" /><span>没有历史传输记录</span></div> : transfers.slice(0, 5).map(item => <div className="studio-history-row" key={item.id}><span className="studio-history-icon"><Icon name={item.direction === "send" ? "arrow-up" : "inbox"} /></span><div><strong>{item.root_name}</strong><small>{item.peer_name ?? "未知设备"} · {formatBytes(item.total_bytes)}</small></div><span>{item.status === "completed" && item.direction === "send" ? "已发送" : item.status === "completed" || item.status === "succeeded" ? "已完成" : item.status === "failed" ? "失败" : item.status === "cancelled" ? "已取消" : item.status}</span></div>)}
       {/* 资料包（折叠表单） */}
       <section className="home-code">
         {bundleOpen ? (
@@ -341,8 +349,12 @@ export function HomeView() {
         )}
       </section>
 
+      </div>
       {/* 底部文本发送条 */}
+      <div className="studio-compose-wrap">
+      {(selectedPaths.length > 0 || manualPaths.trim()) && <div className="studio-attachments">{selectedPaths.map(path => <span key={path}><Icon name="file" />{path.split(/[\\/]/).pop()}<button className="icon-btn" aria-label="移除附件" onClick={() => removePath(path)} type="button"><Icon name="x" /></button></span>)}<button className="btn-mini" onClick={clearQueue} type="button">清空附件</button>{scanStatus && <small>正在准备文件</small>}{plan && <small>清单已准备</small>}</div>}
       <div className="home-composer">
+        <div className="studio-plus-wrap"><button className="studio-plus" aria-label="添加文件" aria-expanded={plusOpen} onClick={() => setPlusOpen(v => !v)} type="button"><Icon name="plus" /></button>{plusOpen && <div className="studio-plus-menu"><button onClick={() => { setPlusOpen(false); void pickFiles(); }} type="button"><Icon name="file" /> 选择文件</button><button onClick={() => { setPlusOpen(false); void pickFolders(); }} type="button"><Icon name="folder" /> 选择文件夹</button><button onClick={() => { setPlusOpen(false); setBundleOpen(true); }} type="button"><Icon name="package" /> 创建资料包</button><button onClick={() => { setPlusOpen(false); setCodeOpen(true); }} type="button"><Icon name="link" /> 通过连接码发送</button></div>}</div>
         <span className="home-composer-target">
           {target ? (
             <>
@@ -369,13 +381,14 @@ export function HomeView() {
         <button
           aria-label="发送文本"
           className="home-composer-send"
-          disabled={text.trim().length === 0 || !target}
+          disabled={(text.trim().length === 0 && selectedPaths.length === 0 && !manualPaths.trim()) || (!target && !connectionCode.trim())}
           onClick={() => void submitText()}
           title={target ? `发送至 ${target.name}（⌘↩）` : "先选目标"}
           type="button"
         >
           <Icon name="arrow-up" />
         </button>
+      </div>
       </div>
     </div>
   );

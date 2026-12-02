@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { AppProvider, useAppContext } from "./context/AppContext";
 import { Rail } from "./components/Rail";
+import { StudioHeader } from "./components/StudioHeader";
+import { Icon } from "./components/Icon";
 import { HomeView } from "./components/HomeView";
 import { DevicesView } from "./components/DevicesView";
 import { HistoryView } from "./components/HistoryView";
@@ -28,6 +30,8 @@ function AppContent() {
   } = useAppContext();
   const [inboxOpen, setInboxOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
+  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const home = mode !== "devices" && mode !== "transfers" && mode !== "settings";
 
   const inboxCount =
     localBridgePendingActions.length + stagedBundles.filter(isPendingInboxBundle).length;
@@ -68,18 +72,19 @@ function AppContent() {
       case "settings":
         return <SettingsView />;
       default:
-        return <HomeView />;
+        return <HomeView showDevices={!sidebarOpen} />;
     }
   };
 
   return (
-    <div className="app-column">
-      <div className="app-body">
-        <Rail inboxCount={inboxCount} onToggleInbox={() => setInboxOpen(!inboxOpen)} />
+    <div className="app-column studio-shell">
+      <StudioHeader sidebarOpen={sidebarOpen} panelOpen={panelOpen} inboxCount={inboxCount} onToggleSidebar={() => setSidebarOpen(v => !v)} onTogglePanel={() => setPanelOpen(v => !v)} onOpenInbox={() => setInboxOpen(true)} />
+      <div className="app-body studio-workspace">
+        {sidebarOpen && <Rail inboxCount={inboxCount} onToggleInbox={() => setInboxOpen(!inboxOpen)} />}
         <main className="main-pane">{renderMain()}</main>
         {panelOpen && (
           <aside className="transfer-panel">
-            <TransferPanel onClose={() => setPanelOpen(false)} />
+            <TransferPanel section={home ? "control" : "all"} onClose={() => setPanelOpen(false)} />
           </aside>
         )}
       </div>
@@ -91,7 +96,7 @@ function AppContent() {
           title={fabLabel}
           type="button"
         >
-          ⇄
+          <Icon name="panel" />
           {hasPendingDecision && (
             <span aria-hidden="true" className="panel-fab-dot is-warn" />
           )}

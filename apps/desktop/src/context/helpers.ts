@@ -91,7 +91,7 @@ export function resetTransferMetrics(current: TransferMetrics): TransferMetrics 
 
 export function readInitialAppearance(): AppearanceMode {
   if (typeof window === "undefined") return "light";
-  return window.localStorage.getItem(APPEARANCE_STORAGE_KEY) === "dark" ? "dark" : "light";
+  try { return window.localStorage.getItem(APPEARANCE_STORAGE_KEY) === "light" ? "light" : "dark"; } catch { return "dark"; }
 }
 
 export function errorMessage(error: unknown): string {

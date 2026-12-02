@@ -71,7 +71,7 @@ test("send view composer is a real text input", () => {
   assert.match(sendSource, /addEventListener\("paste", onPaste\)/);
   // 文本条发送键：有目标+有文本即可发（忙线自动入队）
   assert.match(sendSource, /home-composer-send/);
-  assert.match(sendSource, /disabled=\{text\.trim\(\)\.length === 0 \|\| !target\}/);
+  assert.match(sendSource, /disabled=\{\(text\.trim\(\)\.length === 0 && selectedPaths\.length === 0/);
 });
 
 test("banner surfaces queue state", () => {
