@@ -251,6 +251,8 @@ pub struct AppState {
     pub active_send_cancel: Arc<Mutex<Option<Arc<AtomicBool>>>>,
     pub active_receive_cancel: Arc<Mutex<Option<Arc<AtomicBool>>>>,
     pub transfer_status: Arc<Mutex<Option<TransferStatusState>>>,
+    pub send_transfer_status: Arc<Mutex<Option<TransferStatusState>>>,
+    pub receive_transfer_status: Arc<Mutex<Option<TransferStatusState>>>,
     pub last_receive_report: Arc<Mutex<Option<TransferReceiveReport>>>,
     pub local_bridge_runtime: Arc<LocalBridgeRuntimeState>,
 }
@@ -279,6 +281,8 @@ impl AppState {
             active_send_cancel: Arc::new(Mutex::new(None)),
             active_receive_cancel: Arc::new(Mutex::new(None)),
             transfer_status: Arc::new(Mutex::new(None)),
+            send_transfer_status: Arc::new(Mutex::new(None)),
+            receive_transfer_status: Arc::new(Mutex::new(None)),
             last_receive_report: Arc::new(Mutex::new(None)),
             local_bridge_runtime: Arc::new(LocalBridgeRuntimeState {
                 authorizations: Mutex::new(local_bridge_authorizations),

@@ -293,6 +293,18 @@ pub(crate) fn desktop_realtime_snapshot(
         .map_err(|error| error.to_string())?
         .as_ref()
         .map(transfer_status_to_dto);
+    let send_transfer_status = state
+        .send_transfer_status
+        .lock()
+        .map_err(|error| error.to_string())?
+        .as_ref()
+        .map(transfer_status_to_dto);
+    let receive_transfer_status = state
+        .receive_transfer_status
+        .lock()
+        .map_err(|error| error.to_string())?
+        .as_ref()
+        .map(transfer_status_to_dto);
     let device_count = state
         .nearby_devices
         .lock()
@@ -307,6 +319,8 @@ pub(crate) fn desktop_realtime_snapshot(
         pending_receive_offer,
         pending_pairing_request,
         transfer_status,
+        send_transfer_status,
+        receive_transfer_status,
         discovery_status,
     })
 }

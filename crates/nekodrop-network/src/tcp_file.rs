@@ -7,8 +7,8 @@ use std::path::Path;
 pub use nekolink_protocol::{
     DeviceHello, EncryptedFileFrame, EncryptedFileFrameHeader, EncryptedSessionPayload,
     PairingDecisionPayload, PairingRequestPayload, SessionHelloPayload, SessionReadyPayload,
-    SignedSessionIdentityBinding, TransferDecision, TransferOffer, TransferOfferFile,
-    TransferResumeFile, VerifiedSessionHandshake,
+    SignedSessionIdentityBinding, TransferCompletePayload, TransferDecision, TransferOffer,
+    TransferOfferFile, TransferResumeFile, VerifiedSessionHandshake,
 };
 
 use nekodrop_core::{NekoDropError, NekoDropResult};
@@ -1124,6 +1124,41 @@ pub fn read_session_transfer_decision_once(
         )));
     }
     Ok(decision)
+}
+
+pub fn write_session_transfer_complete(
+    stream: &mut impl Write,
+    session_id: impl Into<String>,
+    message_id: impl Into<String>,
+    keys: &nekolink_protocol::SessionKeyMaterial,
+    header: nekolink_protocol::SessionTrafficFrameHeader,
+    complete: &TransferCompletePayload,
+) -> NekoDropResult<()> {
+    complete.validate().map_err(protocol_error_to_network)?;
+    write_session_control_payload(
+        stream,
+        session_id,
+        message_id,
+        keys,
+        header,
+        MessageKind::TransferComplete,
+        complete,
+    )
+}
+
+pub fn read_session_transfer_complete_once(
+    stream: &mut impl Read,
+    keys: &nekolink_protocol::SessionKeyMaterial,
+    replay_window: &mut nekolink_protocol::SessionReplayWindow,
+) -> NekoDropResult<TransferCompletePayload> {
+    let complete: TransferCompletePayload = read_session_control_payload_kind_once(
+        stream,
+        keys,
+        replay_window,
+        MessageKind::TransferComplete,
+    )?;
+    complete.validate().map_err(protocol_error_to_network)?;
+    Ok(complete)
 }
 
 pub fn receive_single_file_frame<R, F, T>(stream: &mut R, receive_file: F) -> NekoDropResult<T>

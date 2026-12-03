@@ -7,15 +7,16 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use nekodrop_core::{NekoDropError, NekoDropResult};
 use nekodrop_network::{
     connect_endpoint, read_incoming_control_frame, read_pairing_decision,
-    read_session_identity_binding, read_session_transfer_decision_once,
-    read_session_transfer_offer_once, read_transfer_decision, read_verified_session_ready,
-    receive_encrypted_file_frames_with_expected_count, receive_file_frames_with_expected_count,
-    send_encrypted_file_frames_with_resume_and_cancel, send_file_frames_with_resume_and_cancel,
-    write_pairing_decision, write_pairing_request, write_session_hello,
-    write_session_identity_binding, write_session_ready, write_session_transfer_decision,
-    write_session_transfer_offer, write_transfer_decision_for_transfer, write_transfer_offer,
-    ConnectionTicket, Endpoint, IncomingControlFrame, OutgoingFileFrame, PairingDecisionPayload,
-    PairingRequestPayload, SentFileFrame, SignedSessionIdentityBinding, TransferDecision,
+    read_session_identity_binding, read_session_transfer_complete_once,
+    read_session_transfer_decision_once, read_session_transfer_offer_once, read_transfer_decision,
+    read_verified_session_ready, receive_encrypted_file_frames_with_expected_count,
+    receive_file_frames_with_expected_count, send_encrypted_file_frames_with_resume_and_cancel,
+    send_file_frames_with_resume_and_cancel, write_pairing_decision, write_pairing_request,
+    write_session_hello, write_session_identity_binding, write_session_ready,
+    write_session_transfer_complete, write_session_transfer_decision, write_session_transfer_offer,
+    write_transfer_decision_for_transfer, write_transfer_offer, ConnectionTicket, Endpoint,
+    IncomingControlFrame, OutgoingFileFrame, PairingDecisionPayload, PairingRequestPayload,
+    SentFileFrame, SignedSessionIdentityBinding, TransferCompletePayload, TransferDecision,
     TransferOffer, TransferOfferFile, TransferProgress, TransferResumeFile, TransportStream,
     TCP_IO_DECISION_TIMEOUT, TCP_IO_STALL_TIMEOUT,
 };
@@ -287,8 +288,17 @@ where
         &mut session.counters,
         &session.cipher,
         |progress| on_progress(TransferProgressEvent::Sending(progress)),
-        should_cancel,
+        &mut should_cancel,
     )?;
+    if should_cancel() {
+        return Err(NekoDropError::TransferCancelled);
+    }
+    on_progress(TransferProgressEvent::Verifying {
+        manifest_path: plan.manifest.root_name.clone(),
+        bytes_transferred: plan.total_bytes(),
+        total_bytes: plan.total_bytes(),
+    });
+    verify_receiver_transfer_complete(&mut stream, &mut session, &offer.transfer_id)?;
 
     Ok(TransferSendReport { plan, sent_files })
 }
@@ -383,8 +393,17 @@ where
         &mut session.counters,
         &session.cipher,
         |progress| on_progress(TransferProgressEvent::Sending(progress)),
-        should_cancel,
+        &mut should_cancel,
     )?;
+    if should_cancel() {
+        return Err(NekoDropError::TransferCancelled);
+    }
+    on_progress(TransferProgressEvent::Verifying {
+        manifest_path: plan.manifest.root_name.clone(),
+        bytes_transferred: plan.total_bytes(),
+        total_bytes: plan.total_bytes(),
+    });
+    verify_receiver_transfer_complete(&mut stream, &mut session, &offer.transfer_id)?;
 
     Ok(TransferSendReport { plan, sent_files })
 }
@@ -878,8 +897,9 @@ where
     C: FnMut() -> bool,
 {
     validate_offer_sender_identity_matches_session(&offer, &session.peer_identity)?;
+    let transfer_id = offer.transfer_id.clone();
     let keys = session.keys.clone();
-    accept_encrypted_transfer_offer_stream_with_decision_writer_and_cancel(
+    let result = accept_encrypted_transfer_offer_stream_with_decision_writer_and_cancel(
         stream,
         receive_dir,
         bundle_staging_root,
@@ -901,7 +921,24 @@ where
                 decision,
             )
         },
-    )
+    );
+    match result {
+        Ok(report) => {
+            let total_bytes = report.files.iter().map(|file| file.bytes_written).sum();
+            let complete = TransferCompletePayload::verified(
+                &report.transfer_id,
+                report.files.len(),
+                total_bytes,
+            );
+            session.write_transfer_complete(stream, &complete)?;
+            Ok(report)
+        }
+        Err(error) => {
+            let failed = TransferCompletePayload::failed(&transfer_id, error.to_string());
+            let _ = session.write_transfer_complete(stream, &failed);
+            Err(error)
+        }
+    }
 }
 
 #[allow(clippy::too_many_arguments)] // _at 参数化测试辅助的既有签名风格
@@ -1304,6 +1341,32 @@ struct ActiveSessionControl {
     peer_identity: DeviceIdentity,
 }
 
+fn verify_receiver_transfer_complete<S>(
+    stream: &mut S,
+    session: &mut ActiveSessionControl,
+    expected_transfer_id: &str,
+) -> NekoDropResult<()>
+where
+    S: Read,
+{
+    let complete = session.read_transfer_complete(stream)?;
+    if complete.transfer_id != expected_transfer_id {
+        return Err(NekoDropError::Network(format!(
+            "receiver completion transfer_id mismatch: {} != {}",
+            complete.transfer_id, expected_transfer_id
+        )));
+    }
+    if !complete.verified {
+        return Err(NekoDropError::Network(format!(
+            "receiver verification failed: {}",
+            complete
+                .error
+                .unwrap_or_else(|| "unknown receiver verification error".to_string())
+        )));
+    }
+    Ok(())
+}
+
 impl ActiveSessionControl {
     fn next_message_id(&mut self, label: &str) -> String {
         let counter = self.message_counter;
@@ -1329,6 +1392,36 @@ impl ActiveSessionControl {
         S: Read,
     {
         read_session_transfer_offer_once(stream, &self.keys, &mut self.receive_window)
+    }
+
+    fn write_transfer_complete<S>(
+        &mut self,
+        stream: &mut S,
+        complete: &TransferCompletePayload,
+    ) -> NekoDropResult<()>
+    where
+        S: Write,
+    {
+        let message_id = self.next_message_id("complete");
+        let header = self.next_send_control_header()?;
+        write_session_transfer_complete(
+            stream,
+            self.session_id.clone(),
+            message_id,
+            &self.keys,
+            header,
+            complete,
+        )
+    }
+
+    fn read_transfer_complete<S>(
+        &mut self,
+        stream: &mut S,
+    ) -> NekoDropResult<TransferCompletePayload>
+    where
+        S: Read,
+    {
+        read_session_transfer_complete_once(stream, &self.keys, &mut self.receive_window)
     }
 }
 
@@ -2139,18 +2232,28 @@ mod tests {
                     &TransferDecision::accept(),
                 )
                 .unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_millis(250)))
+                    .unwrap();
                 let mut raw_payload = Vec::new();
-                stream.read_to_end(&mut raw_payload).unwrap();
+                let _ = stream.read_to_end(&mut raw_payload);
                 assert_eq!(offer.file_count, 1);
                 raw_payload
             }
         });
 
         let plan = create_transfer_plan(&[source_root]).unwrap();
-        send_plan_with_encrypted_control_and_cancel(&endpoint, plan, &sender, |_| {}, || false)
-            .unwrap();
+        let send_result = send_plan_with_encrypted_control_and_cancel(
+            &endpoint,
+            plan,
+            &sender,
+            |_| {},
+            || false,
+        );
         let raw_payload = receiver.join().unwrap();
 
+        assert!(send_result.is_err());
+        assert!(!raw_payload.is_empty());
         assert!(!String::from_utf8_lossy(&raw_payload).contains("secret-payload-marker"));
 
         fs::remove_dir_all(dir).unwrap();
