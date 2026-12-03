@@ -177,21 +177,20 @@ pub fn start_receive_once(
         }
         *receive_session = Some(session.clone());
     }
-    set_transfer_status(
-        &state.transfer_status,
-        TransferStatusState {
-            direction: "receive".to_string(),
-            phase: "listening".to_string(),
-            root_name: None,
-            file_count: 0,
-            file_index: 0,
-            current_file: None,
-            bytes_transferred: 0,
-            total_bytes: 0,
-            message: "收件已打开，等待连接".to_string(),
-            updated_at_ms: now_ms(),
-        },
-    );
+    let listening_status = TransferStatusState {
+        direction: "receive".to_string(),
+        phase: "listening".to_string(),
+        root_name: None,
+        file_count: 0,
+        file_index: 0,
+        current_file: None,
+        bytes_transferred: 0,
+        total_bytes: 0,
+        message: "收件已打开，等待连接".to_string(),
+        updated_at_ms: now_ms(),
+    };
+    set_transfer_status(&state.receive_transfer_status, listening_status.clone());
+    set_transfer_status(&state.transfer_status, listening_status);
 
     let receive_status = state.receive_status.clone();
     let receive_session = state.receive_session.clone();
@@ -199,6 +198,7 @@ pub fn start_receive_once(
     let pending_pairing_request = state.pending_pairing_request.clone();
     let config = state.config.clone();
     let transfer_status = state.transfer_status.clone();
+    let receive_transfer_status = state.receive_transfer_status.clone();
     let last_receive_report = state.last_receive_report.clone();
     let trusted_devices = state.trusted_devices.clone();
     let transfer_history = state.transfer_history.clone();
@@ -211,6 +211,8 @@ pub fn start_receive_once(
     let loop_ctx = Arc::new(ReceiveLoopCtx {
         config,
         transfer_status: transfer_status.clone(),
+        receive_transfer_status,
+        receive_connection_guard: Arc::new(Mutex::new(())),
         receive_status,
         pending_receive_offer,
         pending_pairing_request,
@@ -231,6 +233,9 @@ pub fn start_receive_once(
     pub(super) struct ReceiveLoopCtx {
         pub config: Arc<Mutex<nekodrop_core::AppConfig>>,
         pub transfer_status: Arc<Mutex<Option<TransferStatusState>>>,
+        pub receive_transfer_status: Arc<Mutex<Option<TransferStatusState>>>,
+        /// 串行化 TCP 与 iroh 入站连接，避免双路并发互相覆盖取消信号与待确认槽位。
+        pub receive_connection_guard: Arc<Mutex<()>>,
         pub receive_status: Arc<Mutex<Option<String>>>,
         pub pending_receive_offer: Arc<Mutex<Option<PendingReceiveOffer>>>,
         pub pending_pairing_request: Arc<Mutex<Option<PendingPairingRequest>>>,
@@ -253,9 +258,15 @@ pub fn start_receive_once(
         peer_host: &str,
         ctx: &ReceiveLoopCtx,
     ) {
+        let _connection_guard = ctx
+            .receive_connection_guard
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let ReceiveLoopCtx {
             config,
             transfer_status,
+            receive_transfer_status,
+            receive_connection_guard: _,
             receive_status,
             pending_receive_offer,
             pending_pairing_request,
@@ -282,8 +293,9 @@ pub fn start_receive_once(
         let receive_trust_for_session = receive_trust_context.clone();
         let receive_trust_for_decision = receive_trust_context.clone();
         let pending_for_pairing = pending_pairing_request.clone();
-        let status_for_decision = transfer_status.clone();
+        let status_for_decision = receive_transfer_status.clone();
         let status_for_progress = transfer_status.clone();
+        let receive_status_for_progress = receive_transfer_status.clone();
         let runtime_for_progress = local_bridge_runtime.clone();
         let receive_dir_for_decision = receive_dir_for_thread.clone();
         let trusted_for_pairing = trusted_devices.clone();
@@ -360,6 +372,7 @@ pub fn start_receive_once(
                                     .as_deref()
                                     .unwrap_or("receive")
                                     .to_string();
+                                set_transfer_status(&receive_status_for_progress, status.clone());
                                 set_transfer_status_and_push_bridge_event(
                                     &status_for_progress,
                                     &runtime_for_progress,
@@ -798,17 +811,16 @@ pub fn cancel_current_transfer(state: State<'_, AppState>) -> Result<(), String>
         .ok_or_else(|| "当前没有可取消的发送任务".to_string())?;
     cancel.store(true, Ordering::SeqCst);
 
-    let mut transfer_status = state
-        .transfer_status
-        .lock()
-        .map_err(|error| error.to_string())?;
-    if let Some(status) = transfer_status.as_mut() {
-        if status.direction == "send"
-            && !matches!(status.phase.as_str(), "completed" | "failed" | "cancelled")
-        {
-            status.phase = "cancelled".to_string();
-            status.message = "正在取消发送".to_string();
-            status.updated_at_ms = now_ms();
+    for slot in [&state.send_transfer_status, &state.transfer_status] {
+        let mut transfer_status = slot.lock().map_err(|error| error.to_string())?;
+        if let Some(status) = transfer_status.as_mut() {
+            if status.direction == "send"
+                && !matches!(status.phase.as_str(), "completed" | "failed" | "cancelled")
+            {
+                status.phase = "cancelled".to_string();
+                status.message = "正在取消发送".to_string();
+                status.updated_at_ms = now_ms();
+            }
         }
     }
 
@@ -876,13 +888,26 @@ pub fn get_pending_receive_offer(
 }
 
 #[tauri::command(async)]
-pub fn respond_receive_offer(state: State<'_, AppState>, accept: bool) -> Result<(), String> {
+pub fn respond_receive_offer(
+    state: State<'_, AppState>,
+    accept: bool,
+    transfer_id: Option<String>,
+) -> Result<(), String> {
     let offer = state
         .pending_receive_offer
         .lock()
         .map_err(|error| error.to_string())?
         .clone()
         .ok_or_else(|| "当前没有等待确认的接收请求".to_string())?;
+    if let Some(expected_id) = transfer_id
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    {
+        if offer.transfer_id != expected_id {
+            return Err("该传输请求已变更或过期，请重新确认".to_string());
+        }
+    }
     let (decision_lock, decision_cvar) = &*offer.decision;
     let mut decision = decision_lock.lock().map_err(|error| error.to_string())?;
     *decision = Some(if accept {
@@ -899,39 +924,35 @@ pub fn respond_receive_offer(state: State<'_, AppState>, accept: bool) -> Result
             .unwrap_or_else(|poisoned| poisoned.into_inner());
         *pending = None;
     }
-    if accept {
-        set_transfer_status(
-            &state.transfer_status,
-            TransferStatusState {
-                direction: "receive".to_string(),
-                phase: "accepted".to_string(),
-                root_name: Some(offer.root_name),
-                file_count: offer.file_count,
-                file_index: 0,
-                current_file: None,
-                bytes_transferred: 0,
-                total_bytes: offer.total_bytes,
-                message: "已接受，等待对方开始发送".to_string(),
-                updated_at_ms: now_ms(),
-            },
-        );
+    let next_status = if accept {
+        TransferStatusState {
+            direction: "receive".to_string(),
+            phase: "accepted".to_string(),
+            root_name: Some(offer.root_name),
+            file_count: offer.file_count,
+            file_index: 0,
+            current_file: None,
+            bytes_transferred: 0,
+            total_bytes: offer.total_bytes,
+            message: "已接受，等待对方开始发送".to_string(),
+            updated_at_ms: now_ms(),
+        }
     } else {
-        set_transfer_status(
-            &state.transfer_status,
-            TransferStatusState {
-                direction: "receive".to_string(),
-                phase: "declined".to_string(),
-                root_name: Some(offer.root_name),
-                file_count: offer.file_count,
-                file_index: 0,
-                current_file: None,
-                bytes_transferred: 0,
-                total_bytes: offer.total_bytes,
-                message: "已拒绝这次传输".to_string(),
-                updated_at_ms: now_ms(),
-            },
-        );
-    }
+        TransferStatusState {
+            direction: "receive".to_string(),
+            phase: "declined".to_string(),
+            root_name: Some(offer.root_name),
+            file_count: offer.file_count,
+            file_index: 0,
+            current_file: None,
+            bytes_transferred: 0,
+            total_bytes: offer.total_bytes,
+            message: "已拒绝这次传输".to_string(),
+            updated_at_ms: now_ms(),
+        }
+    };
+    set_transfer_status(&state.receive_transfer_status, next_status.clone());
+    set_transfer_status(&state.transfer_status, next_status);
     Ok(())
 }
 

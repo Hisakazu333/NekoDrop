@@ -164,22 +164,22 @@ pub(crate) fn send_paths_to_endpoint_with_history_id(
         }
         *active_cancel = Some(cancel.clone());
     }
-    set_transfer_status(
-        &state.transfer_status,
-        TransferStatusState {
-            direction: "send".to_string(),
-            phase: "connecting".to_string(),
-            root_name: Some(plan.manifest.root_name.clone()),
-            file_count: plan.file_count(),
-            file_index: 0,
-            current_file: None,
-            bytes_transferred: 0,
-            total_bytes: plan.total_bytes(),
-            message: "正在连接对方电脑".to_string(),
-            updated_at_ms: now_ms(),
-        },
-    );
+    let connecting_status = TransferStatusState {
+        direction: "send".to_string(),
+        phase: "connecting".to_string(),
+        root_name: Some(plan.manifest.root_name.clone()),
+        file_count: plan.file_count(),
+        file_index: 0,
+        current_file: None,
+        bytes_transferred: 0,
+        total_bytes: plan.total_bytes(),
+        message: "正在连接对方电脑".to_string(),
+        updated_at_ms: now_ms(),
+    };
+    set_transfer_status(&state.send_transfer_status, connecting_status.clone());
+    set_transfer_status(&state.transfer_status, connecting_status);
     let transfer_status = state.transfer_status.clone();
+    let send_transfer_status = state.send_transfer_status.clone();
     let local_bridge_runtime = state.local_bridge_runtime.clone();
     let cancel_for_send = cancel.clone();
     let send_limit_kbps = state
@@ -190,6 +190,7 @@ pub(crate) fn send_paths_to_endpoint_with_history_id(
     let report = send_with_auto_retry(
         || {
             let transfer_status = transfer_status.clone();
+            let send_transfer_status = send_transfer_status.clone();
             let runtime_for_progress = local_bridge_runtime.clone();
             let transfer_id_for_progress = transfer_id.clone();
             let cancel_for_attempt = cancel_for_send.clone();
@@ -214,6 +215,7 @@ pub(crate) fn send_paths_to_endpoint_with_history_id(
                         pacer_for_attempt.observe(progress.bytes_transferred);
                     }
                     if let Some(status) = status_from_progress_event("send", None, event) {
+                        set_transfer_status(&send_transfer_status, status.clone());
                         set_transfer_status_and_push_bridge_event(
                             &transfer_status,
                             &runtime_for_progress,
@@ -227,25 +229,24 @@ pub(crate) fn send_paths_to_endpoint_with_history_id(
         },
         |retry_number, retry_limit, error: &nekodrop_core::NekoDropError| {
             let (file_index, current_file, bytes_transferred, _) =
-                current_transfer_progress(&state.transfer_status);
-            set_transfer_status(
-                &state.transfer_status,
-                TransferStatusState {
-                    direction: "send".to_string(),
-                    phase: "retrying".to_string(),
-                    root_name: Some(plan.manifest.root_name.clone()),
-                    file_count: plan.file_count(),
-                    file_index,
-                    current_file,
-                    bytes_transferred,
-                    total_bytes: plan.total_bytes(),
-                    message: format!(
-                        "连接中断，正在自动重试 {retry_number}/{retry_limit}：{}",
-                        friendly_transfer_error(&error.to_string())
-                    ),
-                    updated_at_ms: now_ms(),
-                },
-            );
+                current_transfer_progress(&state.send_transfer_status);
+            let retrying_status = TransferStatusState {
+                direction: "send".to_string(),
+                phase: "retrying".to_string(),
+                root_name: Some(plan.manifest.root_name.clone()),
+                file_count: plan.file_count(),
+                file_index,
+                current_file,
+                bytes_transferred,
+                total_bytes: plan.total_bytes(),
+                message: format!(
+                    "连接中断，正在自动重试 {retry_number}/{retry_limit}：{}",
+                    friendly_transfer_error(&error.to_string())
+                ),
+                updated_at_ms: now_ms(),
+            };
+            set_transfer_status(&state.send_transfer_status, retrying_status.clone());
+            set_transfer_status(&state.transfer_status, retrying_status);
         },
     )
     .map_err(|error: nekodrop_core::NekoDropError| {
@@ -258,24 +259,26 @@ pub(crate) fn send_paths_to_endpoint_with_history_id(
         };
         let status_phase = if cancelled { "cancelled" } else { "failed" };
         let (file_index, current_file, bytes_transferred, _) =
-            current_transfer_progress(&state.transfer_status);
+            current_transfer_progress(&state.send_transfer_status);
         clear_active_send_cancel(&state.active_send_cancel, &cancel);
+        let failed_status = TransferStatusState {
+            direction: "send".to_string(),
+            phase: status_phase.to_string(),
+            root_name: Some(plan.manifest.root_name.clone()),
+            file_count: plan.file_count(),
+            file_index,
+            current_file,
+            bytes_transferred,
+            total_bytes: plan.total_bytes(),
+            message: message.clone(),
+            updated_at_ms: now_ms(),
+        };
+        set_transfer_status(&state.send_transfer_status, failed_status.clone());
         set_transfer_status_and_push_bridge_event(
             &state.transfer_status,
             &state.local_bridge_runtime,
             &transfer_id,
-            TransferStatusState {
-                direction: "send".to_string(),
-                phase: status_phase.to_string(),
-                root_name: Some(plan.manifest.root_name.clone()),
-                file_count: plan.file_count(),
-                file_index,
-                current_file,
-                bytes_transferred,
-                total_bytes: plan.total_bytes(),
-                message: message.clone(),
-                updated_at_ms: now_ms(),
-            },
+            failed_status,
         );
         let mut record = new_transfer_history_record(
             transfer_id.clone(),
@@ -302,22 +305,24 @@ pub(crate) fn send_paths_to_endpoint_with_history_id(
     })?;
     clear_active_send_cancel(&state.active_send_cancel, &cancel);
     let transferred_bytes = report.plan.total_bytes();
+    let completed_status = TransferStatusState {
+        direction: "send".to_string(),
+        phase: "completed".to_string(),
+        root_name: Some(report.plan.manifest.root_name.clone()),
+        file_count: report.plan.file_count(),
+        file_index: report.plan.file_count(),
+        current_file: None,
+        bytes_transferred: report.plan.total_bytes(),
+        total_bytes: report.plan.total_bytes(),
+        message: "发送完成，对方已校验落盘".to_string(),
+        updated_at_ms: now_ms(),
+    };
+    set_transfer_status(&state.send_transfer_status, completed_status.clone());
     set_transfer_status_and_push_bridge_event(
         &state.transfer_status,
         &state.local_bridge_runtime,
         &transfer_id,
-        TransferStatusState {
-            direction: "send".to_string(),
-            phase: "completed".to_string(),
-            root_name: Some(report.plan.manifest.root_name.clone()),
-            file_count: report.plan.file_count(),
-            file_index: report.plan.file_count(),
-            current_file: None,
-            bytes_transferred: report.plan.total_bytes(),
-            total_bytes: report.plan.total_bytes(),
-            message: "发送完成，等待对方校验结果".to_string(),
-            updated_at_ms: now_ms(),
-        },
+        completed_status,
     );
     let mut record = new_transfer_history_record(
         transfer_id,

@@ -5,7 +5,7 @@ import {
   lastPathSegment, isReceiveTransferActivePhase, isCancelMessage, copyTextToClipboard,
   readTextSnippetAutoCopy, writeTextSnippetAutoCopy,
   deviceIdAtDropPosition,
-  QueuedSend, QueuedSendKind, enqueueSend, dequeueSend, queuedSendLabel,
+  QueuedSend, QueuedSendKind, MAX_SEND_QUEUE, enqueueSend, dequeueSend, queuedSendLabel,
   resumeQueuedSend as resumeQueuedEntry, saveSendQueue, loadSendQueue
 } from "./helpers";
 import { useSettingsDomain } from "./settings";
@@ -126,6 +126,8 @@ interface AppContextType {
   pendingReceiveOffer: PendingReceiveOfferDto | null;
   pendingPairingRequest: PendingPairingRequestDto | null;
   transferStatus: TransferStatusDto | null;
+  sendTransferStatus: TransferStatusDto | null;
+  receiveTransferStatus: TransferStatusDto | null;
   transfers: TransferDto[];
   trustedDevices: TrustedDeviceDto[];
   stagedBundles: ReceivedBundleDto[];
@@ -240,6 +242,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [pendingReceiveOffer, setPendingReceiveOffer] = useState<PendingReceiveOfferDto | null>(null);
   const [pendingPairingRequest, setPendingPairingRequest] = useState<PendingPairingRequestDto | null>(null);
   const [transferStatus, setTransferStatus] = useState<TransferStatusDto | null>(null);
+  const [sendTransferStatus, setSendTransferStatus] = useState<TransferStatusDto | null>(null);
+  const [receiveTransferStatus, setReceiveTransferStatus] = useState<TransferStatusDto | null>(null);
   const [transfers, setTransfers] = useState<TransferDto[]>([]);
   const [trustedDevices, setTrustedDevices] = useState<TrustedDeviceDto[]>([]);
   const [selectedTransferId, setSelectedTransferId] = useState<string | null>(null);
@@ -262,6 +266,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [sendQueue, setSendQueue] = useState<QueuedSend[]>(() => loadSendQueue());
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
   const queueFlushInFlight = useRef(false);
+  const sendInFlightRef = useRef(false);
   const queueSeq = useRef(0);
   // 正在发送的载荷快照：暂停时原样回队（协议断点续传，继续时接着传）
   const activeSendRef = useRef<{ kind: QueuedSendKind; target: string; pathsText: string } | null>(null);
@@ -344,6 +349,7 @@ const {
 
   useEffect(() => {
     document.documentElement.dataset.theme = appearance;
+    document.documentElement.classList.toggle("dark", appearance === "dark");
     window.localStorage.setItem(APPEARANCE_STORAGE_KEY, appearance);
   }, [appearance]);
 
@@ -586,6 +592,8 @@ const {
       setPendingReceiveOffer((current) => keepIfEqual(current, nextSnapshot.pending_receive_offer));
       setPendingPairingRequest((current) => keepIfEqual(current, nextSnapshot.pending_pairing_request));
       setTransferStatus((current) => keepIfEqual(current, nextSnapshot.transfer_status));
+      setSendTransferStatus((current) => keepIfEqual(current, nextSnapshot.send_transfer_status ?? null));
+      setReceiveTransferStatus((current) => keepIfEqual(current, nextSnapshot.receive_transfer_status ?? null));
       setDiscoveryStatus((current) => keepIfEqual(current, nextSnapshot.discovery_status));
     } finally {
       realtimeRefreshInFlight.current = false;
@@ -706,8 +714,15 @@ const {
   }
 
   // 共享发送内核：设备或连接码，直接发送与队列出队共用
-  async function runSend(kind: QueuedSendKind, target: string, pathsText: string, successToast: string) {
+  // 返回执行结果供队列自动重试判定（不再吞掉失败状态）
+  async function runSend(
+    kind: QueuedSendKind,
+    target: string,
+    pathsText: string,
+    successToast: string
+  ): Promise<"succeeded" | "cancelled" | "failed"> {
     activeSendRef.current = { kind, target, pathsText };
+    sendInFlightRef.current = true;
     setBusy("send");
     setError(null);
     setSendReport(null);
@@ -721,16 +736,21 @@ const {
       setSendReport(report);
       setToast(`${successToast}：${report.file_count} 个文件`);
       await refreshTransfers();
+      return "succeeded";
     } catch (nextError) {
       setMode("send");
       const message = errorMessage(nextError);
       if (isCancelMessage(message)) {
         setToast("传输已取消");
-      } else {
-        setError(message);
+        await refreshTransfers().catch(() => undefined);
+        return "cancelled";
       }
+      setError(message);
       await refreshTransfers().catch(() => undefined);
+      return "failed";
     } finally {
+      activeSendRef.current = null;
+      sendInFlightRef.current = false;
       setBusy(null);
     }
   }
@@ -797,7 +817,7 @@ const {
     await dispatchSend(kind, target, payload.join("\n"), successToast);
   }
 
-  // 统一发送入口：空闲直发，忙线入队（拖拽直发与组合框共用）
+  // 统一发送入口：空闲直发，忙线入队（函数式更新避免快速连点覆盖）
   async function dispatchSend(
     kind: QueuedSendKind,
     target: string,
@@ -809,7 +829,7 @@ const {
       setError("未选择文件");
       return;
     }
-    if (busy !== null) {
+    if (busy !== null || sendInFlightRef.current) {
       queueSeq.current += 1;
       const entry: QueuedSend = {
         id: `queue-${Date.now()}-${queueSeq.current}`,
@@ -819,13 +839,18 @@ const {
         label: queuedSendLabel(pathsText),
         enqueuedAtMs: Date.now()
       };
-      const next = enqueueSend(sendQueue, entry);
-      if (next === sendQueue) {
-        setError(`队列已满（最多 20 项）`);
+      let addedPosition: number | null = null;
+      setSendQueue((current) => {
+        const next = enqueueSend(current, entry);
+        if (next === current) return current;
+        addedPosition = next.length;
+        return next;
+      });
+      if (addedPosition === null) {
+        setError(`队列已满（最多 ${MAX_SEND_QUEUE} 项）`);
         return;
       }
-      setSendQueue(next);
-      setToast(`已加入队列（第 ${next.length} 位）：${entry.label}`);
+      setToast(`已加入队列（第 ${addedPosition} 位）：${entry.label}`);
       return;
     }
 
@@ -841,31 +866,42 @@ const {
     await dispatchSend("device", device.id, payload.join("\n"), `已发送到 ${device.name}`);
   }
 
-  // 队列变更落盘（重启恢复）；暂停条目一并保留
+  // 队列变更落盘（重启恢复）；执行中与暂停条目一并保留
   useEffect(() => {
     saveSendQueue(sendQueue);
   }, [sendQueue]);
 
-  // 空闲时自动出队发送（跳过暂停条目；失败不回队，报错继续下一条）
+  // 空闲时自动出队发送：执行前仅标记 inFlight，完成后再移出，防止崩溃丢失任务
   useEffect(() => {
-    if (busy !== null || queueFlushInFlight.current) return;
-    const { head, rest } = dequeueSend(sendQueue);
+    if (busy !== null || sendInFlightRef.current || queueFlushInFlight.current) return;
+    const { head } = dequeueSend(sendQueue);
     if (!head) return;
     queueFlushInFlight.current = true;
-    setSendQueue(rest);
-    void runSend(head.kind, head.target, head.pathsText, `队列发送完成（${head.label}）`).catch(() => {
-      // 失败自动重排队一次：Network 类瞬时错误常见于对端刚上线/拥塞；
-      // retryOf 计数防死循环——同一条最多自动重试 1 次，再失败就留给用户手动
-      if ((head.retryOf ?? 0) < 1) {
-        setSendQueue((current) => enqueueSend(current, { ...head, retryOf: (head.retryOf ?? 0) + 1 }));
-      }
-    }).finally(() => {
-      queueFlushInFlight.current = false;
-    });
+    setSendQueue((current) =>
+      current.map((entry) => (entry.id === head.id ? { ...entry, inFlight: true } : entry))
+    );
+    void runSend(head.kind, head.target, head.pathsText, `队列发送完成（${head.label}）`)
+      .then((outcome) => {
+        setSendQueue((current) => {
+          const withoutHead = current.filter((entry) => entry.id !== head.id);
+          // 仅非取消失败且未超重试上限时自动重试一次
+          if (outcome === "failed" && (head.retryOf ?? 0) < 1) {
+            return enqueueSend(withoutHead, {
+              ...head,
+              inFlight: false,
+              retryOf: (head.retryOf ?? 0) + 1
+            });
+          }
+          return withoutHead;
+        });
+      })
+      .finally(() => {
+        queueFlushInFlight.current = false;
+      });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [busy, sendQueue]);
 
-  // 暂停：取消当前发送（协议断点续传），原载荷标记为已暂停回队
+  // 暂停：先确认队列有空位再取消当前发送，避免队列满时误取消导致任务丢失
   async function pauseCurrentTransfer() {
     const snapshot = activeSendRef.current;
     if (!snapshot) return;
@@ -879,7 +915,17 @@ const {
       enqueuedAtMs: Date.now(),
       paused: true
     };
-    setSendQueue((current) => enqueueSend(current, entry));
+    let enqueued = false;
+    setSendQueue((current) => {
+      const next = enqueueSend(current, entry);
+      if (next === current) return current;
+      enqueued = true;
+      return next;
+    });
+    if (!enqueued) {
+      setError(`队列已满（最多 ${MAX_SEND_QUEUE} 项），无法暂停回队`);
+      return;
+    }
     setToast(`已暂停：${entry.label}（继续时接着传）`);
     await cancelCurrentTransfer();
   }
@@ -893,14 +939,19 @@ const {
   }
 
   function clearSendQueue() {
-    setSendQueue([]);
+    setSendQueue((current) => current.filter((entry) => entry.inFlight));
   }
 
   async function cancelCurrentTransfer() {
     setBusy("cancel-transfer");
     setError(null);
     try {
-      if (transferStatus?.direction === "receive" && isReceiveTransferActivePhase(transferStatus.phase)) {
+      const activeReceive = receiveTransferStatus ?? transferStatus;
+      if (
+        !sendInFlightRef.current &&
+        activeReceive?.direction === "receive" &&
+        isReceiveTransferActivePhase(activeReceive.phase)
+      ) {
         await invokeCommand<void>("stop_receive_once");
         setReceiveSession(null);
         setPendingReceiveOffer(null);
@@ -914,7 +965,8 @@ const {
     } catch (nextError) {
       setError(errorMessage(nextError));
     } finally {
-      setBusy(null);
+      // 若底层发送仍在收尾，保持忙碌态，避免队列下一项过早抢跑
+      setBusy(sendInFlightRef.current ? "send" : null);
     }
   }
 
@@ -1054,7 +1106,10 @@ const {
     setBusy("receive");
     setError(null);
     try {
-      await invokeCommand<void>("respond_receive_offer", { accept });
+      await invokeCommand<void>("respond_receive_offer", {
+        accept,
+        transferId: pendingReceiveOffer?.transfer_id ?? null
+      });
       setPendingReceiveOffer(null);
       setToast(accept ? "已接受传输" : "已拒绝传输");
       await refreshReceiveState();
@@ -1124,6 +1179,8 @@ const {
     pendingReceiveOffer,
     pendingPairingRequest,
     transferStatus,
+    sendTransferStatus,
+    receiveTransferStatus,
     transfers,
     trustedDevices,
     stagedBundles,

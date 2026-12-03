@@ -28,7 +28,7 @@ export function saveSendQueue(queue: QueuedSend[]) {
   }
 }
 
-/** 读取持久化队列：格式坏/字段缺一律丢弃该条，绝不把垃圾放进发送链 */
+/** 读取持久化队列：格式坏/字段缺/null 一律只丢弃该条，绝不污染或清空其余有效项 */
 export function loadSendQueue(): QueuedSend[] {
   try {
     const raw = localStorage.getItem(SEND_QUEUE_STORAGE_KEY);
@@ -37,6 +37,7 @@ export function loadSendQueue(): QueuedSend[] {
     if (!Array.isArray(parsed)) return [];
     const valid: QueuedSend[] = [];
     for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
       const entry = item as Partial<QueuedSend>;
       if (
         typeof entry.id === "string" &&
@@ -54,6 +55,7 @@ export function loadSendQueue(): QueuedSend[] {
           label: entry.label,
           enqueuedAtMs: entry.enqueuedAtMs,
           paused: Boolean(entry.paused),
+          ...(typeof entry.retryOf === "number" ? { retryOf: entry.retryOf } : {}),
         });
       }
     }
@@ -179,6 +181,8 @@ export interface QueuedSend {
   enqueuedAtMs: number;
   /** 暂停的条目不自动出队，等"继续"唤醒 / paused entries wait for resume */
   paused?: boolean;
+  /** 正在执行中的队列项：保留在持久化队列中直至执行结束，崩溃重启可自动恢复 */
+  inFlight?: boolean;
   /** 自动重试次数（上限 1，防死循环） */
   retryOf?: number;
 }
@@ -190,9 +194,9 @@ export function enqueueSend(queue: QueuedSend[], entry: QueuedSend): QueuedSend[
   return [...queue, entry];
 }
 
-/** 出队第一条未暂停的条目（保持其余顺序）/ pop first non-paused entry */
+/** 出队第一条未暂停且未在执行中的条目（保持其余顺序） */
 export function dequeueSend(queue: QueuedSend[]): { head: QueuedSend | null; rest: QueuedSend[] } {
-  const index = queue.findIndex((entry) => !entry.paused);
+  const index = queue.findIndex((entry) => !entry.paused && !entry.inFlight);
   if (index === -1) return { head: null, rest: queue };
   const head = queue[index];
   const rest = queue.filter((_, i) => i !== index);

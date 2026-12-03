@@ -1,8 +1,11 @@
 import React, { useEffect, useState } from "react";
+import { RiErrorWarningLine, RiCheckboxCircleLine, RiSideBarLine } from "@remixicon/react";
+import { DirectionProvider } from "@/components/foundations/direction/direction";
+import { IconButton } from "@/components/base/buttons/icon-button";
+import { cx } from "@/utils/cx";
 import { AppProvider, useAppContext } from "./context/AppContext";
 import { Rail } from "./components/Rail";
 import { StudioHeader } from "./components/StudioHeader";
-import { Icon } from "./components/Icon";
 import { HomeView } from "./components/HomeView";
 import { DevicesView } from "./components/DevicesView";
 import { HistoryView } from "./components/HistoryView";
@@ -13,8 +16,7 @@ import { isPendingInboxBundle } from "./bundleState";
 import { shouldShowActiveTransferBar } from "./transferProgress";
 
 /**
- * 应用外壳：窄导航栏 + 主区 + 常驻传输面板（右侧）。
- * 布局按文件传输任务组织：发送/接收是主页，传输状态永远可见。
+ * 应用外壳：BoardUI 语义化 Token + 三栏悬浮工作区（顶部状态条 + 左侧设备导航 + 主舞台 + 右侧控制中心）。
  */
 function AppContent() {
   const {
@@ -26,7 +28,9 @@ function AppContent() {
     stagedBundles,
     pendingReceiveOffer,
     pendingPairingRequest,
-    transferStatus
+    transferStatus,
+    sendTransferStatus,
+    receiveTransferStatus
   } = useAppContext();
   const [inboxOpen, setInboxOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
@@ -36,14 +40,17 @@ function AppContent() {
   const inboxCount =
     localBridgePendingActions.length + stagedBundles.filter(isPendingInboxBundle).length;
 
-  // 面板收起时，FAB 用角标补上决策/传输盲区：warn=有待决策，live=传输进行中
   const hasPendingDecision = Boolean(pendingReceiveOffer || pendingPairingRequest);
-  const hasLiveTransfer = Boolean(transferStatus && shouldShowActiveTransferBar(transferStatus));
+  const hasLiveTransfer = Boolean(
+    (transferStatus && shouldShowActiveTransferBar(transferStatus)) ||
+      (sendTransferStatus && shouldShowActiveTransferBar(sendTransferStatus)) ||
+      (receiveTransferStatus && shouldShowActiveTransferBar(receiveTransferStatus))
+  );
   const fabLabel = hasPendingDecision
-    ? "展开传输面板（有待处理的传输请求）"
+    ? "展开控制中心（有待处理的传输请求）"
     : hasLiveTransfer
-      ? "展开传输面板（传输进行中）"
-      : "展开传输面板";
+      ? "展开控制中心（传输进行中）"
+      : "展开控制中心";
 
   // ⌘1..4 切页 / ⌘N 新传输
   useEffect(() => {
@@ -77,45 +84,85 @@ function AppContent() {
   };
 
   return (
-    <div className="app-column studio-shell">
-      <StudioHeader sidebarOpen={sidebarOpen} panelOpen={panelOpen} inboxCount={inboxCount} onToggleSidebar={() => setSidebarOpen(v => !v)} onTogglePanel={() => setPanelOpen(v => !v)} onOpenInbox={() => setInboxOpen(true)} />
-      <div className="app-body studio-workspace">
-        {sidebarOpen && <Rail inboxCount={inboxCount} onToggleInbox={() => setInboxOpen(!inboxOpen)} />}
-        <main className="main-pane">{renderMain()}</main>
+    <div className="flex h-screen w-screen flex-col overflow-hidden bg-background-full text-text-primary select-none">
+      <StudioHeader
+        sidebarOpen={sidebarOpen}
+        panelOpen={panelOpen}
+        inboxCount={inboxCount}
+        onToggleSidebar={() => setSidebarOpen((v) => !v)}
+        onTogglePanel={() => setPanelOpen((v) => !v)}
+        onOpenInbox={() => setInboxOpen(true)}
+      />
+
+      <div className="flex min-h-0 flex-1 gap-3 px-3 pb-3 pt-1">
+        {sidebarOpen && (
+          <Rail inboxCount={inboxCount} onToggleInbox={() => setInboxOpen((v) => !v)} />
+        )}
+
+        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default shadow-card">
+          {renderMain()}
+        </main>
+
         {panelOpen && (
-          <aside className="transfer-panel">
+          <aside className="flex min-h-0 w-[308px] shrink-0 flex-col overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default shadow-sidebar">
             <TransferPanel section={home ? "control" : "all"} onClose={() => setPanelOpen(false)} />
           </aside>
         )}
       </div>
+
       {!panelOpen && (
-        <button
-          aria-label={fabLabel}
-          className="panel-fab"
-          onClick={() => setPanelOpen(true)}
-          title={fabLabel}
-          type="button"
-        >
-          <Icon name="panel" />
-          {hasPendingDecision && (
-            <span aria-hidden="true" className="panel-fab-dot is-warn" />
-          )}
-          {hasLiveTransfer && (
-            <span aria-hidden="true" className="panel-fab-dot is-live" />
-          )}
-        </button>
+        <div className="fixed bottom-5 end-5 z-30">
+          <div className="relative">
+            <IconButton
+              aria-label={fabLabel}
+              icon={RiSideBarLine}
+              onClick={() => setPanelOpen(true)}
+              title={fabLabel}
+              className="size-10 rounded-full shadow-lg"
+            />
+            {hasPendingDecision && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-status-orange-text ring-2 ring-background-full"
+              />
+            )}
+            {!hasPendingDecision && hasLiveTransfer && (
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -end-0.5 -top-0.5 size-2.5 rounded-full bg-accent-500 ring-2 ring-background-full"
+              />
+            )}
+          </div>
+        </div>
       )}
 
       <InboxDrawer isOpen={inboxOpen} onClose={() => setInboxOpen(false)} />
 
       {(error || toast) && (
-        <div className="toast-overlay">
+        <div className="pointer-events-none fixed bottom-5 start-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2">
           {error && (
-            <div className="toast-pill is-error" role="alert">
-              {error}
+            <div
+              role="alert"
+              className={cx(
+                "pointer-events-auto flex items-center gap-2 rounded-2xl border border-border-error-default bg-background-primary-default px-3.5 py-2 shadow-dropdown",
+                "text-body-medium text-text-error-primary"
+              )}
+            >
+              <RiErrorWarningLine className="size-4 shrink-0 text-text-error-primary" aria-hidden />
+              <span>{error}</span>
             </div>
           )}
-          {toast && <div className="toast-pill">{toast}</div>}
+          {toast && (
+            <div
+              className={cx(
+                "pointer-events-auto flex items-center gap-2 rounded-2xl border border-border-button-default bg-background-primary-default px-3.5 py-2 shadow-dropdown",
+                "text-body-medium text-text-primary"
+              )}
+            >
+              <RiCheckboxCircleLine className="size-4 shrink-0 text-status-lime-text" aria-hidden />
+              <span>{toast}</span>
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -127,8 +174,10 @@ function AppContent() {
  */
 export function App() {
   return (
-    <AppProvider>
-      <AppContent />
-    </AppProvider>
+    <DirectionProvider locale="zh-CN">
+      <AppProvider>
+        <AppContent />
+      </AppProvider>
+    </DirectionProvider>
   );
 }

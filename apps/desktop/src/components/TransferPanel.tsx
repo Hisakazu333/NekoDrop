@@ -1,7 +1,34 @@
 import React, { useState } from "react";
+import {
+  RiShieldKeyholeLine,
+  RiInboxArchiveLine,
+  RiArrowUpLine,
+  RiDownload2Line,
+  RiTimeLine,
+  RiPauseLine,
+  RiPlayLine,
+  RiCloseLine,
+  RiDeleteBinLine,
+  RiSettings3Line,
+  RiCheckboxCircleLine,
+  RiMacbookLine
+} from "@remixicon/react";
+import { Button } from "@/components/base/buttons/button";
+import { CloseButton } from "@/components/base/buttons/close-button";
+import { Chip } from "@/components/base/badges/chip";
+import { Counter } from "@/components/base/badges/counter";
+import {
+  SegmentedControl,
+  SegmentedControlItem
+} from "@/components/base/segmented-control/segmented-control";
+import { Switch } from "@/components/base/switch/switch";
+import { Select, SelectItem } from "@/components/base/select/select";
+import { Input } from "@/components/base/input/input";
+import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
+import { cx } from "@/utils/cx";
 import { useAppContext } from "../context/AppContext";
-import { Icon } from "./Icon";
 import { formatBytes } from "../transferProgress";
+import type { TransferStatusDto } from "../types";
 
 function formatEta(seconds: number | null) {
   if (seconds == null || !Number.isFinite(seconds)) return "";
@@ -17,12 +44,14 @@ interface TransferPanelProps {
 }
 
 /**
- * 常驻传输面板（右栏）：来件决策、进行中进度、待发队列。
- * 任何页面都可见——传输状态不再藏进横幅。
+ * 右侧控制中心 & 主舞台活动卡（BoardUI SegmentedControl / Switch / Select / Input / Button）。
+ * 独立展示发送与接收状态，避免同时收发串台。
  */
 export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) {
   const {
     transferStatus,
+    sendTransferStatus,
+    receiveTransferStatus,
     transferMetrics,
     pendingReceiveOffer,
     pendingPairingRequest,
@@ -34,198 +63,602 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
     resumeQueuedSendById,
     cancelQueuedSend,
     clearSendQueue,
-    busy, snapshot, receivePolicy, updateReceivePolicy, updateIrohReceiveMode, updateOrganizeByDevice, autoCopyTextSnippets, setTextSnippetAutoCopy, sendLimitInput, setSendLimitInput, saveSendLimit, setMode
+    busy,
+    snapshot,
+    receivePolicy,
+    updateReceivePolicy,
+    updateIrohReceiveMode,
+    updateOrganizeByDevice,
+    autoCopyTextSnippets,
+    setTextSnippetAutoCopy,
+    sendLimitInput,
+    setSendLimitInput,
+    saveSendLimit,
+    setMode
   } = useAppContext();
 
   const [tab, setTab] = useState<"queue" | "policy">("queue");
+  const scrollFade = useScrollFade();
   const activity = section !== "control";
   const control = section !== "activity";
-  const hasAnything =
-    pendingPairingRequest || pendingReceiveOffer || sendQueue.length > 0 || transferStatus;
 
-  return (
-    <div className={`tp-root studio-${section}`}>
-      {section !== "activity" && <div className="tp-head">
-        <strong>控制中心</strong>
-        <button aria-label="收起面板" className="icon-btn" onClick={onClose} title="收起面板" type="button">
-          <Icon name="x" />
-        </button>
-      </div>}
-      {control && <div className="studio-segments"><button className={tab === "queue" ? "is-active" : ""} onClick={() => setTab("queue")} type="button">发送队列 ({sendQueue.length})</button><button className={tab === "policy" ? "is-active" : ""} onClick={() => setTab("policy")} type="button">传输策略</button></div>}
+  // 合并去重当前活跃的发送与接收状态（优先读独立槽位，兼容旧快照）
+  const activeStatuses: TransferStatusDto[] = [];
+  const pushStatus = (status: TransferStatusDto | null) => {
+    if (!status) return;
+    if (status.phase === "listening" || status.phase === "idle") return;
+    if (
+      activeStatuses.some(
+        (existing) =>
+          existing.direction === status.direction && existing.updated_at_ms === status.updated_at_ms
+      )
+    ) {
+      return;
+    }
+    activeStatuses.push(status);
+  };
+  if (sendTransferStatus || receiveTransferStatus) {
+    pushStatus(sendTransferStatus);
+    pushStatus(receiveTransferStatus);
+  } else {
+    pushStatus(transferStatus);
+  }
 
-      <div className="tp-body">
-        {/* 配对请求：最高优先级 */}
-        {activity && pendingPairingRequest && (
-          <div className="tp-card is-decision"><div className="studio-approval-tag"><Icon name="shield" /> 待确认</div>
-            <div className="tp-card-title">
-              <Icon name="key" /> 配对请求 · {pendingPairingRequest.device_name}
+  const hasAnything = Boolean(
+    pendingPairingRequest || pendingReceiveOffer || activeStatuses.length > 0
+  );
+
+  const renderStatusCard = (status: TransferStatusDto, idx: number) => {
+    const phase = status.phase;
+    const isSend = status.direction === "send";
+    const percent = Math.max(0, Math.min(100, Math.round((status.progress ?? 0) * 100)));
+    const speed = transferMetrics.speedBytesPerSecond;
+    const eta = formatEta(transferMetrics.etaSeconds);
+    const isTerminal = [
+      "done",
+      "succeeded",
+      "completed",
+      "sent_unconfirmed",
+      "failed",
+      "cancelled",
+      "declined",
+      "expired",
+      "closed",
+      "blocked"
+    ].includes(phase);
+
+    const titleMap: Record<string, string> = {
+      awaiting_approval: isSend ? "等待对方确认" : "等待本机确认",
+      connecting: "连接中",
+      negotiating: "协商加密会话",
+      transferring: isSend ? "正在发送" : "正在接收",
+      verifying: "校验完整性",
+      done: isSend ? "发送完成" : "接收完成",
+      succeeded: isSend ? "发送完成" : "接收完成",
+      failed: isSend ? "发送失败" : "接收失败",
+      completed: isSend ? "发送完成 · 对方已校验" : "接收完成",
+      sent_unconfirmed: "已发送 · 接收结果未确认",
+      cancelled: "已取消"
+    };
+
+    const chipColor =
+      phase === "failed"
+        ? "rose"
+        : isTerminal && phase !== "cancelled" && phase !== "sent_unconfirmed"
+          ? "lime"
+          : phase === "cancelled"
+            ? "neutral"
+            : "blue";
+
+    return (
+      <div
+        key={`${status.direction}-${idx}`}
+        className={cx(
+          "flex flex-col gap-3 rounded-2xl border p-4",
+          phase === "failed"
+            ? "border-border-error-default bg-background-secondary-default"
+            : "border-border-button-default bg-background-secondary-default"
+        )}
+      >
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-background-tertiary-default text-foreground-icon-primary">
+              {isSend ? (
+                <RiArrowUpLine className="size-4" aria-hidden />
+              ) : (
+                <RiDownload2Line className="size-4" aria-hidden />
+              )}
+            </span>
+            <div className="min-w-0">
+              <div className="truncate text-body-medium text-text-primary">
+                {titleMap[phase] ?? status.message}
+              </div>
+              <div
+                className="truncate text-caption-1-medium text-text-secondary"
+                title={status.root_name ?? undefined}
+              >
+                {status.root_name ?? status.message}
+              </div>
             </div>
-            <div className="tp-card-sub">核对两台设备上的确认码一致后接受</div>
-            <div className="tp-pair-code">{pendingPairingRequest.pairing_code}</div>
-            <div className="tp-actions">
-              <button className="btn-mini" onClick={() => respondPairingRequest(false)} type="button">
+          </div>
+          <Chip variant="caption" color={chipColor}>
+            {status.total_bytes > 0 && !isTerminal ? `${percent}%` : isSend ? "发送" : "接收"}
+          </Chip>
+        </div>
+
+        {status.total_bytes > 0 && (
+          <div className="flex flex-col gap-1.5">
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-background-tertiary-default">
+              <div
+                className={cx(
+                  "h-full rounded-full transition-[width] duration-200 ease-out",
+                  phase === "failed" ? "bg-status-rose-text" : "bg-accent-500"
+                )}
+                style={{ width: `${percent}%` }}
+              />
+            </div>
+            <div className="flex items-center justify-between text-caption-1-medium text-text-tertiary tabular-nums">
+              <span>
+                {formatBytes(status.bytes_transferred)} / {formatBytes(status.total_bytes)}
+              </span>
+              {speed != null && speed > 0 && !isTerminal && (
+                <span>
+                  {formatBytes(speed)}/s{eta ? ` · 剩 ${eta}` : ""}
+                </span>
+              )}
+            </div>
+          </div>
+        )}
+
+        {!isTerminal && (
+          <div className="flex items-center justify-end gap-2">
+            {isSend && (
+              <Button
+                variant="secondary"
+                size="small"
+                leadingIcon={RiPauseLine}
+                disabled={busy === "cancel-transfer"}
+                onClick={() => void pauseCurrentTransfer()}
+                title="暂停，继续时从断点接着传"
+              >
+                暂停
+              </Button>
+            )}
+            <Button
+              variant="danger"
+              size="small"
+              leadingIcon={RiCloseLine}
+              onClick={() => void cancelCurrentTransfer()}
+            >
+              取消
+            </Button>
+          </div>
+        )}
+      </div>
+    );
+  };
+
+  // 主舞台嵌入模式（无外层滚动和头部）
+  if (section === "activity") {
+    return (
+      <div className="flex flex-col gap-3">
+        {pendingPairingRequest && (
+          <div className="flex flex-col gap-3 rounded-3xl border border-accent-500/40 bg-background-secondary-default p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <Chip variant="caption" color="orange">
+                待确认 · 配对请求
+              </Chip>
+              <RiShieldKeyholeLine className="size-4 text-accent-500" aria-hidden />
+            </div>
+            <div>
+              <div className="text-headline-medium text-text-primary">
+                {pendingPairingRequest.device_name} 请求配对
+              </div>
+              <p className="mt-0.5 text-body-2-regular text-text-secondary">
+                核对两台设备上的 6 位确认码一致后接受，后续传输将走已认证加密会话。
+              </p>
+            </div>
+            <div
+              dir="ltr"
+              className="rounded-2xl border border-border-button-default bg-background-primary-default py-3 text-center font-mono text-title-2-medium tracking-[0.22em] text-text-primary select-text"
+            >
+              {pendingPairingRequest.pairing_code}
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="medium"
+                onClick={() => void respondPairingRequest(false)}
+              >
                 拒绝
-              </button>
-              <button
-                className="btn-mini is-primary"
+              </Button>
+              <Button
+                variant="primary"
+                size="medium"
                 disabled={busy === "pair"}
-                onClick={() => respondPairingRequest(true)}
-                type="button"
+                onClick={() => void respondPairingRequest(true)}
               >
-                接受
-              </button>
+                接受配对
+              </Button>
             </div>
           </div>
         )}
 
-        {/* 来件决策 */}
-        {activity && pendingReceiveOffer && (
-          <div className="tp-card is-decision"><div className="studio-approval-tag"><Icon name="inbox" /> 来件确认</div>
-            <div className="tp-card-title">
-              <Icon name="upload" /> {pendingReceiveOffer.sender_device_name ?? "未知设备"} 想发送
+        {pendingReceiveOffer && (
+          <div className="flex flex-col gap-3 rounded-3xl border border-accent-500/40 bg-background-secondary-default p-4 shadow-xs">
+            <div className="flex items-center justify-between gap-2">
+              <Chip variant="caption" color="orange">
+                来件确认
+              </Chip>
+              <RiInboxArchiveLine className="size-4 text-accent-500" aria-hidden />
             </div>
-            <div className="tp-card-sub">
-              {pendingReceiveOffer.root_name} · {pendingReceiveOffer.file_count} 个文件 ·{" "}
-              {formatBytes(pendingReceiveOffer.total_bytes)}
+            <div>
+              <div className="text-headline-medium text-text-primary">
+                {pendingReceiveOffer.sender_device_name ?? "未知设备"} 想发送文件
+              </div>
+              <p className="mt-0.5 text-body-2-regular text-text-secondary">
+                {pendingReceiveOffer.root_name} · {pendingReceiveOffer.file_count} 个文件 ·{" "}
+                {formatBytes(pendingReceiveOffer.total_bytes)}
+              </p>
             </div>
-            <div className="tp-actions">
-              <button className="btn-mini" onClick={() => respondReceiveOffer(false)} type="button">
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="secondary"
+                size="medium"
+                onClick={() => void respondReceiveOffer(false)}
+              >
                 拒绝
-              </button>
-              <button
-                className="btn-mini is-primary"
-                onClick={() => respondReceiveOffer(true)}
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
+                size="medium"
+                onClick={() => void respondReceiveOffer(true)}
               >
-                接收
-              </button>
+                允许接收
+              </Button>
             </div>
           </div>
         )}
 
-        {/* 进行中的传输 */}
-        {activity && (() => {
-          if (!transferStatus) return null;
-          const phase = transferStatus.phase;
-          if (phase === "listening" || phase === "idle") return null;
-          const isSend = transferStatus.direction === "send";
-          const percent = Math.max(0, Math.min(100, Math.round((transferStatus.progress ?? 0) * 100)));
-          const speed = transferMetrics.speedBytesPerSecond;
-          const eta = formatEta(transferMetrics.etaSeconds);
-          const isTerminal =
-            ["done", "succeeded", "completed", "sent_unconfirmed", "failed", "cancelled", "declined", "expired", "closed", "blocked"].includes(phase);
-          const titleMap: Record<string, string> = {
-            awaiting_approval: isSend ? "等待对方确认" : "等待本机确认",
-            connecting: "连接中",
-            negotiating: "协商加密会话",
-            transferring: isSend ? "正在发送" : "正在接收",
-            verifying: "校验完整性",
-            done: isSend ? "发送完成" : "接收完成",
-            succeeded: isSend ? "发送完成" : "接收完成",
-            failed: isSend ? "发送失败" : "接收失败",
-            completed: isSend ? "已发送 · 接收结果未确认" : "接收完成",
-            sent_unconfirmed: "已发送 · 接收结果未确认",
-            cancelled: "已取消"
-          };
-          return (
-            <div className={`tp-card ${phase === "failed" ? "is-failed" : isTerminal ? "is-done" : ""}`}>
-              <div className="tp-card-title">
-                <Icon name={isSend ? "arrow-up" : "upload"} />
-                {titleMap[phase] ?? transferStatus.message}
+        {activeStatuses.map((status, idx) => renderStatusCard(status, idx))}
+
+        {!hasAnything && (
+          <div className="flex items-center gap-3 rounded-2xl border border-border-button-default bg-background-secondary-default px-4 py-3">
+            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-status-lime-background text-status-lime-text">
+              <RiCheckboxCircleLine className="size-4" aria-hidden />
+            </span>
+            <div className="min-w-0">
+              <div className="text-body-medium text-text-primary">当前空闲，没有进行中的传输</div>
+              <div className="text-caption-1-medium text-text-tertiary">
+                拖文件到左侧设备行松手即发，或在底部输入框直接发文本与附件
               </div>
-              <div className="tp-card-sub" title={transferStatus.root_name ?? undefined}>
-                {transferStatus.root_name ?? transferStatus.message}
-              </div>
-              {transferStatus.total_bytes > 0 && (
-                <>
-                  <div className="tp-progress">
-                    <i style={{ width: `${percent}%` }} />
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  // 右侧控制中心面板模式（control 或 all）
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Header */}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-separator-border px-4 py-3">
+        <div className="flex items-center gap-2">
+          <strong className="text-body-medium text-text-primary">控制中心</strong>
+          {sendQueue.length > 0 && <Counter color="primary">{sendQueue.length}</Counter>}
+        </div>
+        <CloseButton aria-label="收起面板" onClick={onClose} title="收起面板" />
+      </div>
+
+      {/* Segmented control */}
+      {control && (
+        <div className="shrink-0 px-4 pt-3">
+          <SegmentedControl
+            aria-label="控制中心视图"
+            selectedKeys={[tab]}
+            onSelectionChange={(keys) => {
+              const first = Array.from(keys)[0];
+              if (first === "queue" || first === "policy") setTab(first);
+            }}
+            className="w-full"
+          >
+            <SegmentedControlItem id="queue" className="flex-1">
+              发送队列 ({sendQueue.length})
+            </SegmentedControlItem>
+            <SegmentedControlItem id="policy" className="flex-1">
+              传输策略
+            </SegmentedControlItem>
+          </SegmentedControl>
+        </div>
+      )}
+
+      {/* Scrollable body with BoardUI ScrollFade */}
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div
+          onScroll={scrollFade.onScroll}
+          className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4"
+        >
+          {/* When section === "all" (on Devices/History/Settings views), show live decisions/progress here too */}
+          {activity && (
+            <>
+              {pendingPairingRequest && (
+                <div className="flex flex-col gap-2.5 rounded-2xl border border-accent-500/40 bg-background-secondary-default p-3.5">
+                  <Chip variant="caption" color="orange" className="w-fit">
+                    配对请求
+                  </Chip>
+                  <div className="text-body-medium text-text-primary">
+                    {pendingPairingRequest.device_name}
                   </div>
-                  <div className="tp-card-sub">
-                    {formatBytes(transferStatus.bytes_transferred)} / {formatBytes(transferStatus.total_bytes)}
-                    {speed != null && speed > 0 && <> · {formatBytes(speed)}/s{eta ? ` · 剩 ${eta}` : ""}</>}
+                  <div
+                    dir="ltr"
+                    className="rounded-xl border border-border-button-default bg-background-primary-default py-2 text-center font-mono text-headline-medium tracking-[0.2em] text-text-primary"
+                  >
+                    {pendingPairingRequest.pairing_code}
                   </div>
-                </>
-              )}
-              {!isTerminal && (
-                <div className="tp-actions">
-                  {isSend && (
-                    <button
-                      className="btn-mini"
-                      disabled={busy === "cancel-transfer"}
-                      onClick={() => void pauseCurrentTransfer()}
-                      title="暂停，继续时从断点接着传"
-                      type="button"
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="secondary"
+                      size="small"
+                      onClick={() => void respondPairingRequest(false)}
                     >
-                      暂停
-                    </button>
-                  )}
-                  <button className="btn-mini is-danger" onClick={cancelCurrentTransfer} type="button">
-                    取消
-                  </button>
+                      拒绝
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="small"
+                      disabled={busy === "pair"}
+                      onClick={() => void respondPairingRequest(true)}
+                    >
+                      接受
+                    </Button>
+                  </div>
                 </div>
               )}
-            </div>
-          );
-        })()}
 
-        {/* 待发队列 */}
-        {control && tab === "queue" && sendQueue.length > 0 && (
-          <div className="tp-card">
-            <div className="tp-card-title">
-              <Icon name="clock" /> 队列 · {sendQueue.length} 项
-              <button
-                className="btn-mini is-danger tp-clear"
-                onClick={clearSendQueue}
-                type="button"
-              >
-                清空
-              </button>
-            </div>
-            <div className="tp-queue">
-              {sendQueue.map((entry) => (
-                <div className="tp-queue-row" key={entry.id}>
-                  <span className={`tp-queue-state ${entry.paused ? "is-paused" : ""}`}>
-                    {entry.paused ? "已暂停" : "等待"}
-                  </span>
-                  <span className="tp-queue-label" title={entry.pathsText}>
-                    {entry.label}
-                  </span>
-                  {entry.paused ? (
-                    <button
-                      className="btn-mini is-primary"
-                      onClick={() => resumeQueuedSendById(entry.id)}
-                      title="从断点继续"
-                      type="button"
+              {pendingReceiveOffer && (
+                <div className="flex flex-col gap-2.5 rounded-2xl border border-accent-500/40 bg-background-secondary-default p-3.5">
+                  <Chip variant="caption" color="orange" className="w-fit">
+                    来件确认
+                  </Chip>
+                  <div className="text-body-medium text-text-primary">
+                    {pendingReceiveOffer.sender_device_name ?? "未知设备"} 想发送
+                  </div>
+                  <div className="text-caption-1-medium text-text-secondary">
+                    {pendingReceiveOffer.root_name} · {pendingReceiveOffer.file_count} 个文件 ·{" "}
+                    {formatBytes(pendingReceiveOffer.total_bytes)}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Button
+                      variant="secondary"
+                      size="small"
+                      onClick={() => void respondReceiveOffer(false)}
                     >
-                      继续
-                    </button>
-                  ) : (
-                    <button className="btn-mini" onClick={() => cancelQueuedSend(entry.id)} type="button">
-                      移除
-                    </button>
-                  )}
+                      拒绝
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="small"
+                      onClick={() => void respondReceiveOffer(true)}
+                    >
+                      接收
+                    </Button>
+                  </div>
                 </div>
-              ))}
-            </div>
-          </div>
-        )}
+              )}
 
-        {control && tab === "queue" && sendQueue.length === 0 && <div className="tp-empty"><Icon name="clock" /><p>没有待发任务</p><span>添加文件后会在这里显示队列。</span></div>}
-        {control && tab === "queue" && <div className="tp-card"><div className="tp-card-title"><Icon name="devices" /> 通道状态</div><div className="studio-channel-row"><span>收件</span><strong>{snapshot ? "见顶部收件状态" : "未连接宿主"}</strong></div><div className="studio-channel-row"><span>当前传输</span><strong>{transferStatus ? transferStatus.message : "空闲"}</strong></div></div>}
-        {control && tab === "policy" && <div className="studio-policy">
-          <div className="tp-card"><strong>接收策略</strong><div className="studio-segments">{(["always_ask", "block_all"] as const).map(policy => <button key={policy} className={receivePolicy === policy ? "is-active" : ""} disabled={busy !== null} onClick={() => void updateReceivePolicy(policy)} type="button">{policy === "always_ask" ? "每次询问" : "阻止"}</button>)}</div></div>
-          <div className="tp-card"><strong>跨网收件 (iroh)</strong><select value={snapshot?.iroh_receive_mode ?? "off"} disabled={!snapshot || busy !== null} onChange={event => void updateIrohReceiveMode(event.target.value as "off" | "direct" | "relay")}><option value="off">关闭</option><option value="direct">直连打洞</option><option value="relay">公共中继</option></select><small>公共中继仅转发密文，元数据对中继可见；下次开启收件生效。</small></div>
-          <div className="tp-card"><label className="studio-channel-row"><span>按设备归档</span><input type="checkbox" checked={snapshot?.organize_receive_by_device ?? false} disabled={!snapshot || busy !== null} onChange={e => void updateOrganizeByDevice(e.target.checked)} /></label><label className="studio-channel-row"><span>文本自动复制</span><input type="checkbox" checked={autoCopyTextSnippets} onChange={e => setTextSnippetAutoCopy(e.target.checked)} /></label></div>
-          <div className="tp-card"><strong>发送限速 (KB/s)</strong><div className="studio-limit"><input type="number" min={0} max={1000000} value={sendLimitInput} onChange={e => setSendLimitInput(e.target.value)} /><button className="btn-mini" disabled={busy !== null} onClick={() => void saveSendLimit()} type="button">保存</button></div><small>0 表示不限速</small></div><button className="btn-mini" onClick={() => setMode("settings")} type="button"><Icon name="settings" /> 全部设置</button>
-        </div>}
-        {activity && !hasAnything && (
-          <div className="tp-empty">
-            <Icon name="check" />
-            <p>没有进行中的传输</p>
-            <span>拖文件到主页设备行，或在底部输入框发文本</span>
-          </div>
-        )}
+              {activeStatuses.map((status, idx) => renderStatusCard(status, idx))}
+            </>
+          )}
+
+          {/* Queue tab */}
+          {control && tab === "queue" && (
+            <>
+              {sendQueue.length > 0 ? (
+                <div className="flex flex-col gap-2.5 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 text-body-medium text-text-primary">
+                      <RiTimeLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
+                      队列 · {sendQueue.length} 项
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size="xs"
+                      leadingIcon={RiDeleteBinLine}
+                      onClick={clearSendQueue}
+                    >
+                      清空
+                    </Button>
+                  </div>
+
+                  <div className="flex flex-col gap-2">
+                    {sendQueue.map((entry) => (
+                      <div
+                        key={entry.id}
+                        className="flex items-center gap-2 rounded-xl border border-border-button-default bg-background-primary-default p-2.5"
+                      >
+                        <Chip
+                          variant="caption"
+                          color={entry.inFlight ? "blue" : entry.paused ? "yellow" : "neutral"}
+                        >
+                          {entry.inFlight ? "发送中" : entry.paused ? "已暂停" : "等待"}
+                        </Chip>
+                        <span
+                          className="min-w-0 flex-1 truncate text-body-2-medium text-text-primary"
+                          title={entry.pathsText}
+                        >
+                          {entry.label}
+                        </span>
+                        {entry.inFlight ? null : entry.paused ? (
+                          <Button
+                            variant="primary"
+                            size="xs"
+                            leadingIcon={RiPlayLine}
+                            onClick={() => resumeQueuedSendById(entry.id)}
+                            title="从断点继续"
+                          >
+                            继续
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => cancelQueuedSend(entry.id)}
+                          >
+                            移除
+                          </Button>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-border-button-default bg-background-secondary-default px-4 py-6 text-center">
+                  <RiTimeLine className="size-5 text-foreground-icon-tertiary" aria-hidden />
+                  <p className="text-body-medium text-text-primary">没有待发任务</p>
+                  <span className="text-caption-1-medium text-text-tertiary">
+                    忙线时连续发送的文件会自动排队并在重启后恢复
+                  </span>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
+                <div className="flex items-center gap-1.5 text-body-medium text-text-primary">
+                  <RiMacbookLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
+                  通道状态
+                </div>
+                <div className="flex items-center justify-between gap-2 text-body-2-regular">
+                  <span className="text-text-secondary">发送通道</span>
+                  <span className="truncate text-body-2-medium text-text-primary">
+                    {sendTransferStatus?.message ?? "空闲"}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between gap-2 text-body-2-regular">
+                  <span className="text-text-secondary">接收通道</span>
+                  <span className="truncate text-body-2-medium text-text-primary">
+                    {receiveTransferStatus?.message ?? (snapshot ? "就绪" : "未连接宿主")}
+                  </span>
+                </div>
+              </div>
+            </>
+          )}
+
+          {/* Policy tab */}
+          {control && tab === "policy" && (
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
+                <span className="text-body-medium text-text-primary">未配对设备接收策略</span>
+                <SegmentedControl
+                  aria-label="接收策略"
+                  selectedKeys={[receivePolicy]}
+                  isDisabled={busy !== null}
+                  onSelectionChange={(keys) => {
+                    const next = Array.from(keys)[0];
+                    if (next === "always_ask" || next === "block_all") {
+                      void updateReceivePolicy(next);
+                    }
+                  }}
+                  className="w-full"
+                >
+                  <SegmentedControlItem id="always_ask" className="flex-1">
+                    每次询问
+                  </SegmentedControlItem>
+                  <SegmentedControlItem id="block_all" className="flex-1">
+                    全部拒绝
+                  </SegmentedControlItem>
+                </SegmentedControl>
+              </div>
+
+              <div className="flex flex-col gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
+                <Select
+                  label="跨网收件 (iroh)"
+                  size="sm"
+                  isDisabled={!snapshot || busy !== null}
+                  selectedKey={snapshot?.iroh_receive_mode ?? "off"}
+                  onSelectionChange={(key) => {
+                    if (key === "off" || key === "direct" || key === "relay") {
+                      void updateIrohReceiveMode(key);
+                    }
+                  }}
+                >
+                  <SelectItem id="off">关闭</SelectItem>
+                  <SelectItem id="direct">直连打洞</SelectItem>
+                  <SelectItem id="relay">公共中继</SelectItem>
+                </Select>
+                <p className="text-caption-1-medium text-text-tertiary">
+                  公共中继仅转发密文，元数据对中继可见；下次开启收件生效。
+                </p>
+              </div>
+
+              <div className="flex flex-col gap-3 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-body-2-medium text-text-primary">按设备归档</div>
+                    <div className="text-caption-1-medium text-text-tertiary">
+                      按发送方设备名建子目录
+                    </div>
+                  </div>
+                  <Switch
+                    aria-label="按设备归档"
+                    size="sm"
+                    isDisabled={!snapshot || busy !== null}
+                    isSelected={snapshot?.organize_receive_by_device ?? false}
+                    onChange={(checked) => void updateOrganizeByDevice(checked)}
+                  />
+                </div>
+                <div className="h-px bg-separator-border" />
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-body-2-medium text-text-primary">文本自动复制</div>
+                    <div className="text-caption-1-medium text-text-tertiary">
+                      收到单条文本后自动进剪贴板
+                    </div>
+                  </div>
+                  <Switch
+                    aria-label="文本自动复制"
+                    size="sm"
+                    isSelected={autoCopyTextSnippets}
+                    onChange={(checked) => setTextSnippetAutoCopy(checked)}
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-col gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
+                <div className="flex items-end gap-2">
+                  <Input
+                    label="发送限速 (KB/s)"
+                    size="small"
+                    type="number"
+                    value={sendLimitInput}
+                    onChange={setSendLimitInput}
+                    placeholder="0 表示不限速"
+                    className="flex-1"
+                  />
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    disabled={busy !== null}
+                    onClick={() => void saveSendLimit()}
+                  >
+                    保存
+                  </Button>
+                </div>
+                <p className="text-caption-1-medium text-text-tertiary">0 表示不限速</p>
+              </div>
+
+              <Button
+                variant="secondary"
+                size="small"
+                leadingIcon={RiSettings3Line}
+                onClick={() => setMode("settings")}
+                className="w-full"
+              >
+                全部设置
+              </Button>
+            </div>
+          )}
+        </div>
+        <ScrollFade progress={scrollFade.progress} />
       </div>
     </div>
   );

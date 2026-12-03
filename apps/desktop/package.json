@@ -12,16 +12,23 @@
     "tauri:build": "tauri build"
   },
   "dependencies": {
+    "@internationalized/date": "^3.12.4",
+    "@remixicon/react": "^4.9.0",
     "@tauri-apps/api": "^2.0.0",
+    "motion": "^12.43.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-aria-components": "^1.23.0",
+    "react-dom": "^19.0.0",
+    "tailwind-merge": "^3.7.3"
   },
   "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
     "@tauri-apps/cli": "^2.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^5.0.0",
     "esbuild": "^0.28.1",
+    "tailwindcss": "^4.3.5",
     "typescript": "^5.0.0",
     "vite": "^8.0.16"
   }
