@@ -6,9 +6,7 @@ import {
   RiSettings3Line,
   RiInboxArchiveLine,
   RiShieldCheckLine,
-  RiUploadCloud2Line,
-  RiSunLine,
-  RiMoonLine
+  RiUploadCloud2Line
 } from "@remixicon/react";
 import { Avatar } from "@/components/base/avatar/avatar";
 import { Counter } from "@/components/base/badges/counter";
@@ -30,15 +28,15 @@ function avatarColorFor(name: string) {
 }
 
 /**
- * 左侧悬浮导航栏（BoardUI Sidebar 规范：260px 宽、rounded-3xl、语义化边框与阴影）。
- * 整合附近/已配对设备（支持直接拖放文件松手即发）与主导航。
+ * 左侧悬浮设备栏（严格还原 Muse × Studio 原型结构）：
+ * ① 顶部直接展示「设备与通道」（文件传输核心目标置顶，支持拖文件松手即发）
+ * ② 虚线拖放提示条 + 收件箱入口（有待处理时带角标）
+ * ③ 底部为 4 键 Muse Dock 导航（动态 / 设备 / 历史 / 设置），不重复放主题开关
  */
 export function Rail({ inboxCount, onToggleInbox }: RailProps) {
   const {
     mode,
     setMode,
-    appearance,
-    setAppearance,
     nearbyDevices,
     trustedDevices,
     selectedDeviceId,
@@ -80,53 +78,18 @@ export function Rail({ inboxCount, onToggleInbox }: RailProps) {
 
   return (
     <nav
-      aria-label="主导航与设备"
-      className="flex min-h-0 w-[260px] shrink-0 flex-col rounded-3xl border border-border-button-default bg-background-primary-default p-3 shadow-sidebar"
+      aria-label="设备与主导航"
+      className="flex min-h-0 w-[248px] shrink-0 flex-col gap-2.5 rounded-3xl border border-border-button-default bg-background-primary-default p-3 shadow-sidebar"
     >
-      {/* Primary navigation */}
-      <div className="flex flex-col gap-1">
-        {items.map((item) => {
-          const IconComp = item.icon;
-          const active =
-            item.activeMode === "send"
-              ? mode !== "devices" && mode !== "transfers" && mode !== "settings"
-              : mode === item.activeMode;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setMode(item.activeMode)}
-              className={cx(
-                "flex w-full items-center gap-2.5 rounded-xl px-2.5 py-2 text-start transition-colors duration-150 cursor-pointer",
-                "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                active
-                  ? "bg-background-tertiary-default text-body-medium text-text-primary"
-                  : "text-body-regular text-text-secondary hover:bg-background-secondary-hover hover:text-text-primary"
-              )}
-            >
-              <IconComp
-                className={cx(
-                  "size-[18px] shrink-0",
-                  active ? "text-foreground-icon-primary" : "text-foreground-icon-tertiary"
-                )}
-                aria-hidden
-              />
-              <span className="flex-1 truncate">{item.label}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="my-3 h-px bg-separator-border" />
-
-      {/* Devices & channels */}
-      <div className="mb-2 flex items-center justify-between px-2">
-        <span className="text-caption-1-semibold text-text-tertiary">设备与通道</span>
+      {/* Top: Devices & Channels header */}
+      <div className="flex items-center justify-between px-1.5 pt-0.5">
+        <span className="text-caption-1-semibold tracking-wide text-text-tertiary">设备与通道</span>
         <Counter color={nearbyDevices.length > 0 ? "primary" : "neutral"}>
           {nearbyDevices.length} 在线
         </Counter>
       </div>
 
+      {/* Main area: Device list (front & center for drop-to-send) */}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           onScroll={deviceFade.onScroll}
@@ -134,7 +97,7 @@ export function Rail({ inboxCount, onToggleInbox }: RailProps) {
         >
           {rows.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-border-button-default bg-background-secondary-default p-3 text-body-2-regular text-text-tertiary">
-              尚未发现设备。打开对方的 NekoDrop，或通过连接码发送。
+              尚未发现设备。打开对方的 NekoDrop，或点底部 + 通过连接码发送。
             </div>
           ) : (
             rows.map((row) => {
@@ -180,7 +143,7 @@ export function Rail({ inboxCount, onToggleInbox }: RailProps) {
                     />
                   </div>
                   <div className="min-w-0 flex-1">
-                    <div className="truncate text-body-medium text-text-primary">{row.name}</div>
+                    <div className="truncate text-body-2-medium text-text-primary">{row.name}</div>
                     <div className="truncate text-caption-1-medium text-text-tertiary">
                       {row.sub}
                     </div>
@@ -199,41 +162,60 @@ export function Rail({ inboxCount, onToggleInbox }: RailProps) {
         <ScrollFade progress={deviceFade.progress} />
       </div>
 
-      <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-background-secondary-default px-2.5 py-2 text-caption-1-medium text-text-tertiary">
-        <RiUploadCloud2Line className="size-3.5 shrink-0 text-foreground-icon-tertiary" aria-hidden />
-        <span className="truncate">拖文件到已配对设备松手即发</span>
+      {/* Dashed drop hint */}
+      <div className="flex items-center justify-center gap-1.5 rounded-xl border border-dashed border-border-button-default bg-background-secondary-default px-2.5 py-2 text-caption-1-medium text-text-tertiary">
+        <RiUploadCloud2Line className="size-3.5 shrink-0" aria-hidden />
+        <span className="truncate">拖文件到设备行松手即发</span>
       </div>
 
-      {/* Bottom utilities: inbox & theme */}
-      <div className="mt-2 flex items-center gap-1.5 border-t border-separator-border pt-2">
-        <button
-          type="button"
-          onClick={onToggleInbox}
-          className={cx(
-            "flex flex-1 items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-body-2-medium text-text-secondary transition-colors hover:bg-background-secondary-hover hover:text-text-primary cursor-pointer",
-            "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-          )}
-        >
-          <span className="flex items-center gap-2">
-            <RiInboxArchiveLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
-            <span>收件箱</span>
-          </span>
-          {inboxCount > 0 && <Counter color="primary">{inboxCount}</Counter>}
-        </button>
+      {/* Inbox quick button (only prominent when needed, clean row) */}
+      <button
+        type="button"
+        onClick={onToggleInbox}
+        className={cx(
+          "flex w-full items-center justify-between gap-2 rounded-xl border border-border-button-default bg-background-secondary-default px-3 py-2 text-body-2-medium text-text-secondary transition-colors hover:bg-background-secondary-hover hover:text-text-primary cursor-pointer",
+          "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
+        )}
+      >
+        <span className="flex items-center gap-2">
+          <RiInboxArchiveLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
+          <span>收件箱</span>
+        </span>
+        {inboxCount > 0 ? (
+          <Counter color="primary">{inboxCount}</Counter>
+        ) : (
+          <span className="text-caption-1-medium text-text-tertiary">空</span>
+        )}
+      </button>
 
-        <button
-          type="button"
-          aria-label="切换主题"
-          title={appearance === "dark" ? "切换至浅色" : "切换至深色"}
-          onClick={() => setAppearance(appearance === "dark" ? "light" : "dark")}
-          className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl text-foreground-icon-secondary transition-colors hover:bg-background-secondary-hover hover:text-foreground-icon-primary cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring"
-        >
-          {appearance === "dark" ? (
-            <RiSunLine className="size-4" aria-hidden />
-          ) : (
-            <RiMoonLine className="size-4" aria-hidden />
-          )}
-        </button>
+      {/* Bottom: Muse 4-icon Dock */}
+      <div className="grid grid-cols-4 gap-1 rounded-2xl bg-background-secondary-default p-1">
+        {items.map((item) => {
+          const IconComp = item.icon;
+          const active =
+            item.activeMode === "send"
+              ? mode !== "devices" && mode !== "transfers" && mode !== "settings"
+              : mode === item.activeMode;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              aria-label={item.label}
+              title={item.label}
+              onClick={() => setMode(item.activeMode)}
+              className={cx(
+                "flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 transition-all duration-150 cursor-pointer",
+                "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
+                active
+                  ? "bg-background-primary-default text-text-primary shadow-2xs"
+                  : "text-text-tertiary hover:text-text-primary"
+              )}
+            >
+              <IconComp className="size-4" aria-hidden />
+              <span className="text-[10px] font-medium leading-3">{item.label}</span>
+            </button>
+          );
+        })}
       </div>
     </nav>
   );

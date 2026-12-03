@@ -8,7 +8,6 @@ import {
   RiMoonLine,
   RiFileCopyLine,
   RiSparkling2Fill,
-  RiRadioButtonLine,
   RiShutDownLine,
   RiPlayCircleLine
 } from "@remixicon/react";
@@ -29,6 +28,12 @@ interface Props {
   onOpenInbox: () => void;
 }
 
+/**
+ * 顶部悬浮工具栏：
+ * - 左侧预留 macOS 红黄绿交通灯安全区（ps-[84px]），绝不遮挡按钮与标题
+ * - 居中为 Muse 风格本机状态胶囊（待确认 / 收件箱 / 就绪）
+ * - 右侧聚合「连接码浮层 + 主题切换 + 右侧控制中心开关」
+ */
 export function StudioHeader({
   sidebarOpen,
   panelOpen,
@@ -58,14 +63,15 @@ export function StudioHeader({
     try {
       await copyTextToClipboard(code);
       setToast("连接码已复制");
+      setCodesOpen(false);
     } catch {
       setError("剪贴板不可用");
     }
   }
 
   return (
-    <header className="tauri-drag-region relative z-20 flex h-14 shrink-0 items-center justify-between gap-3 px-3">
-      {/* Left: sidebar toggle + brand & live receive status */}
+    <header className="tauri-drag-region relative z-20 grid h-[56px] shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 ps-[84px] pe-3.5">
+      {/* Left: sidebar toggle + brand & compact live status (safe from macOS traffic lights) */}
       <div className="tauri-no-drag flex min-w-0 items-center gap-2.5">
         <IconButton
           aria-label="切换设备栏"
@@ -74,34 +80,39 @@ export function StudioHeader({
           onClick={onToggleSidebar}
           size="small"
           title="切换设备栏"
+          className="rounded-full"
         />
-        <div className="flex min-w-0 flex-col">
-          <div className="flex items-center gap-1.5">
-            <span className="text-body-medium text-text-primary">NekoDrop</span>
-            <Chip variant="caption" color={receiveSession ? "lime" : "neutral"}>
+        <div className="flex min-w-0 flex-col leading-tight">
+          <span className="truncate text-body-medium text-text-primary">NekoDrop</span>
+          <span className="flex items-center gap-1.5 truncate text-caption-1-medium text-text-secondary">
+            <span
+              aria-hidden="true"
+              className={cx(
+                "size-1.5 shrink-0 rounded-full",
+                receiveSession ? "bg-status-lime-text" : "bg-foreground-icon-quaternary"
+              )}
+            />
+            <span className="truncate">
               {receiveSession
                 ? receiveSession.irohConnectionCode
-                  ? "LAN + iroh"
-                  : "局域网收件"
-                : "收件关闭"}
-            </Chip>
-          </div>
-          <span className="truncate text-caption-1-medium text-text-tertiary">
-            {receiveSession ? "加密收件通道已就绪" : "打开收件后可自动发现或扫码接收"}
+                  ? "收件已开启 · LAN + iroh"
+                  : "收件已开启 · 局域网"
+                : "收件未开启"}
+            </span>
           </span>
         </div>
       </div>
 
-      {/* Center: Muse-style calm presence pill */}
+      {/* Center: Muse Presence Pill */}
       <button
         type="button"
         onClick={() => {
           setMode("send");
           if (!pending && inboxCount) onOpenInbox();
         }}
-        title="返回传输动态"
+        title="点击返回传输动态"
         className={cx(
-          "tauri-no-drag group inline-flex items-center gap-2 rounded-full border border-border-button-default bg-background-primary-default ps-2 pe-2.5 py-1 shadow-xs",
+          "tauri-no-drag inline-flex items-center gap-2 rounded-full border border-border-button-default bg-background-primary-default ps-1.5 pe-2.5 py-1 shadow-xs",
           "transition-colors duration-150 hover:bg-background-primary-hover hover:border-border-button-hover",
           "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring cursor-pointer"
         )}
@@ -109,39 +120,42 @@ export function StudioHeader({
         <span className="inline-flex size-6 items-center justify-center rounded-full bg-accent-500/15 text-accent-500">
           <RiSparkling2Fill className="size-3.5" aria-hidden />
         </span>
-        <span className="max-w-[160px] truncate text-body-medium text-text-primary">
+        <span className="max-w-[160px] truncate text-body-2-medium text-text-primary">
           {snapshot?.device_name ?? "这台电脑"}
         </span>
         <Chip
           variant="caption"
-          color={pending > 0 ? "orange" : inboxCount > 0 ? "blue" : "soft"}
+          color={pending > 0 ? "orange" : inboxCount > 0 ? "blue" : "lime"}
           className="rounded-full px-2 py-0.5"
         >
-          {pending > 0 ? `待确认 · ${pending}` : inboxCount > 0 ? `收件箱 · ${inboxCount}` : "本机就绪"}
+          {pending > 0 ? `待确认 · ${pending}` : inboxCount > 0 ? `收件箱 · ${inboxCount}` : "就绪"}
         </Chip>
       </button>
 
-      {/* Right: connection code popover, theme toggle, inspector toggle */}
-      <div className="tauri-no-drag flex items-center gap-2">
-        <Button
-          variant="secondary"
-          size="small"
-          leadingIcon={RiLink}
-          aria-expanded={codesOpen}
-          onClick={() => setCodesOpen((v) => !v)}
-        >
-          连接码
-        </Button>
-
-        <Button
-          variant="secondary"
-          size="small"
-          leadingIcon={appearance === "dark" ? RiSunLine : RiMoonLine}
-          onClick={() => setAppearance(appearance === "dark" ? "light" : "dark")}
-          title={appearance === "dark" ? "切换至浅色模式" : "切换至深色模式"}
-        >
-          {appearance === "dark" ? "浅色" : "深色"}
-        </Button>
+      {/* Right: grouped connection code & theme pill + inspector toggle */}
+      <div className="tauri-no-drag flex items-center justify-end gap-2">
+        <div className="inline-flex items-center gap-1 rounded-full border border-border-button-default bg-background-primary-default p-0.5 shadow-xs">
+          <Button
+            variant={codesOpen ? "secondary" : "ghost"}
+            size="xs"
+            leadingIcon={RiLink}
+            aria-expanded={codesOpen}
+            onClick={() => setCodesOpen((v) => !v)}
+            className="h-7 rounded-full px-2.5"
+          >
+            连接码
+          </Button>
+          <Button
+            variant="ghost"
+            size="xs"
+            leadingIcon={appearance === "dark" ? RiSunLine : RiMoonLine}
+            onClick={() => setAppearance(appearance === "dark" ? "light" : "dark")}
+            title={appearance === "dark" ? "切换至浅色模式" : "切换至深色模式"}
+            className="h-7 rounded-full px-2.5"
+          >
+            {appearance === "dark" ? "浅色" : "深色"}
+          </Button>
+        </div>
 
         <IconButton
           aria-label="切换控制中心"
@@ -150,25 +164,22 @@ export function StudioHeader({
           onClick={onTogglePanel}
           size="small"
           title="切换控制中心"
+          className="rounded-full"
         />
       </div>
 
-      {/* Connection code popover */}
+      {/* Connection Code Popover (sole home for receive codes & toggle) */}
       {codesOpen && (
         <section
           aria-label="收件连接码"
-          className="tauri-no-drag absolute end-3 top-13 z-40 flex w-[320px] flex-col gap-3 rounded-2xl border border-border-button-default bg-background-primary-default p-4 shadow-dropdown"
+          className="tauri-no-drag absolute end-3.5 top-14 z-40 flex w-[340px] flex-col gap-3 rounded-2xl border border-border-button-default bg-background-primary-default p-4 shadow-dropdown"
         >
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <RiRadioButtonLine
-                className={cx(
-                  "size-4",
-                  receiveSession ? "text-status-lime-text" : "text-foreground-icon-tertiary"
-                )}
-                aria-hidden
-              />
               <strong className="text-body-medium text-text-primary">本机收件连接码</strong>
+              <Chip variant="caption" color={receiveSession ? "lime" : "neutral"}>
+                {receiveSession ? "监听中" : "已关闭"}
+              </Chip>
             </div>
             <CloseButton aria-label="关闭连接码" onClick={() => setCodesOpen(false)} />
           </div>
@@ -181,12 +192,14 @@ export function StudioHeader({
                 className="flex flex-col gap-1 rounded-xl border border-border-button-default bg-background-secondary-default p-2.5 text-start transition-colors hover:bg-background-secondary-hover cursor-pointer"
               >
                 <span className="flex items-center justify-between text-caption-1-medium text-text-secondary">
-                  <span>局域网直连</span>
-                  <RiFileCopyLine className="size-3.5 text-foreground-icon-tertiary" aria-hidden />
+                  <span>局域网直连 (TCP)</span>
+                  <span className="inline-flex items-center gap-1 text-accent-500">
+                    <RiFileCopyLine className="size-3.5" aria-hidden /> 复制
+                  </span>
                 </span>
                 <code
                   dir="ltr"
-                  className="truncate font-mono text-body-2-medium text-text-primary select-text"
+                  className="truncate font-mono text-caption-1-medium text-text-primary select-text"
                 >
                   {receiveSession.connection_code}
                 </code>
@@ -199,12 +212,14 @@ export function StudioHeader({
                   className="flex flex-col gap-1 rounded-xl border border-border-button-default bg-background-secondary-default p-2.5 text-start transition-colors hover:bg-background-secondary-hover cursor-pointer"
                 >
                   <span className="flex items-center justify-between text-caption-1-medium text-text-secondary">
-                    <span>跨网 iroh</span>
-                    <RiFileCopyLine className="size-3.5 text-foreground-icon-tertiary" aria-hidden />
+                    <span>跨网穿透 (iroh QUIC)</span>
+                    <span className="inline-flex items-center gap-1 text-accent-500">
+                      <RiFileCopyLine className="size-3.5" aria-hidden /> 复制
+                    </span>
                   </span>
                   <code
                     dir="ltr"
-                    className="truncate font-mono text-body-2-medium text-text-primary select-text"
+                    className="truncate font-mono text-caption-1-medium text-text-primary select-text"
                   >
                     {receiveSession.irohConnectionCode}
                   </code>
@@ -225,7 +240,7 @@ export function StudioHeader({
           ) : (
             <div className="flex flex-col gap-3">
               <p className="text-body-2-regular text-text-secondary">
-                开启收件后会自动生成本机连接码，其他设备可通过局域网或跨网码发送文件。
+                开启收件后会自动生成局域网与跨网连接码，供其他设备直连发送。
               </p>
               <Button
                 variant="primary"

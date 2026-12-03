@@ -2,9 +2,6 @@ import React, { useEffect, useState } from "react";
 import {
   RiShieldCheckLine,
   RiPlugLine,
-  RiFileCopyLine,
-  RiPlayCircleLine,
-  RiShutDownLine,
   RiArrowRightSLine,
   RiInboxArchiveLine,
   RiArrowUpLine,
@@ -29,7 +26,6 @@ import { useAppContext } from "../context/AppContext";
 import { TransferPanel } from "./TransferPanel";
 import { formatBytes } from "../transferProgress";
 import { invokeCommand, isTauriRuntime } from "../tauri";
-import { copyTextToClipboard } from "../context/helpers";
 import type { DeviceDto } from "../types";
 
 const BUNDLE_TYPES = ["skill", "session", "workspace", "agent_profile", "config_snapshot"] as const;
@@ -42,7 +38,11 @@ function avatarColorFor(name: string) {
 }
 
 /**
- * 主页舞台（Muse 风格高信任审批流 + BoardUI 语义化卡片 + 底部统一发送组合框）。
+ * 中间主舞台（严格还原 Muse × Studio 交互原型）：
+ * - 去掉冗余的收件大卡片（收件状态和连接码统一归口到顶栏「连接码」浮层）
+ * - 去掉冗余的蓝色资料包/连接码大按钮（统一收进底部悬浮胶囊的「+」菜单）
+ * - 聚焦：高信任审批卡片（配对/来件/Local Bridge）+ 实时收发进度卡（含三步协议确认）+ 简洁最近传输流
+ * - 底部为 Muse 风格悬浮胶囊发送框
  */
 export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
   const {
@@ -60,10 +60,6 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
     localBridgePendingActions,
     respondLocalBridgePendingAction,
     trustedDevices,
-    receiveSession,
-    startReceive,
-    stopReceive,
-    receiveStatus,
     setSelectedDeviceId,
     sendDroppedPathsTo,
     sendCurrentTransfer,
@@ -147,195 +143,88 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
   };
 
   const target = selectedDevice;
+  const targetName = target ? aliasById.get(target.id) ?? target.name : null;
   const canSend =
     (text.trim().length > 0 || selectedPaths.length > 0 || manualPaths.trim().length > 0) &&
     (Boolean(target) || connectionCode.trim().length > 0);
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      {/* Main scrollable stage with BoardUI ScrollFade */}
+    <div className="relative flex min-h-0 flex-1 flex-col">
+      {/* Main scrollable Muse stream */}
       <div className="relative flex min-h-0 flex-1 flex-col">
         <div
           onScroll={streamFade.onScroll}
-          className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-5"
+          className="mx-auto flex min-h-0 w-full max-w-[700px] flex-1 flex-col gap-4 overflow-y-auto overscroll-contain px-4 pb-28 pt-2"
         >
-          {/* Context Header */}
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <h1 className="truncate text-title-3-semibold text-text-primary">
-                {target ? `与 ${aliasById.get(target.id) ?? target.name} 的传输流` : "传输动态"}
+          {/* Context bar (matches prototype stage-context-bar) */}
+          <div className="flex items-center justify-between gap-3 px-1">
+            <div className="flex min-w-0 items-center gap-2">
+              <h1 className="truncate text-body-medium text-text-secondary">
+                {targetName ? `与 ${targetName} 的传输流` : "传输动态"}
               </h1>
-              <p className="text-body-2-regular text-text-secondary">
-                {target
-                  ? "已配对可信设备 · 端到端加密会话"
-                  : "在左侧选择在线设备，或使用下方连接码发送"}
-              </p>
+              <Chip variant="caption" color="neutral" className="rounded-full px-2">
+                {targetName ? "已认证加密 · XChaCha20" : "本地优先"}
+              </Chip>
             </div>
-            <Chip variant="subtle" color="lime" className="gap-1">
-              <RiShieldCheckLine className="size-3.5" aria-hidden />
-              本地优先
-            </Chip>
+            <span className="inline-flex shrink-0 items-center gap-1 text-caption-1-medium text-text-tertiary">
+              <RiShieldCheckLine className="size-3.5 text-status-lime-text" aria-hidden />
+              独立收发状态机
+            </span>
           </div>
 
-          {/* Live Approvals & Progress Cards */}
+          {/* Live Approvals & Progress Cards (only shown when active, calm empty state otherwise) */}
           <TransferPanel section="activity" onClose={() => undefined} />
 
-          {/* Local Bridge Pending Actions */}
+          {/* Local Bridge Pending Actions (Muse Approval Card) */}
           {localBridgePendingActions.map((action) => (
             <section
               key={`${action.client_id}:${action.request_id}:${action.action_kind}`}
-              className="flex flex-col gap-3 rounded-3xl border border-accent-500/40 bg-background-secondary-default p-4"
+              className="flex flex-col gap-3.5 rounded-3xl border border-border-button-hover bg-background-primary-default p-5 shadow-card"
             >
               <div className="flex items-center justify-between gap-2">
-                <Chip variant="caption" color="purple" className="gap-1">
+                <Chip variant="caption" color="blue" className="gap-1 rounded-full px-2.5">
                   <RiPlugLine className="size-3.5" aria-hidden />
-                  Local Bridge · 待处理
+                  待确认 · Local Bridge
                 </Chip>
                 <span className="font-mono text-caption-1-medium text-text-tertiary">
                   {action.client_id}
                 </span>
               </div>
-              <div className="text-body-medium text-text-primary">
-                {action.client_display_name} · {action.action_kind}
+              <div className="text-headline-medium text-text-primary">
+                {action.client_display_name} 请求执行「{action.action_kind}」
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-2 gap-2.5">
                 <Button
                   variant="secondary"
-                  size="small"
+                  size="medium"
                   disabled={busy !== null}
                   onClick={() => void respondLocalBridgePendingAction(action, false)}
+                  className="rounded-full"
                 >
                   拒绝
                 </Button>
                 <Button
                   variant="primary"
-                  size="small"
+                  size="medium"
                   disabled={busy !== null}
                   onClick={() => void respondLocalBridgePendingAction(action, true)}
+                  className="rounded-full"
                 >
-                  允许
+                  允许执行
                 </Button>
               </div>
             </section>
           ))}
 
-          {/* Receive Status & Connection Codes Card */}
-          <section className="flex flex-col gap-3 rounded-2xl border border-border-button-default bg-background-secondary-default p-4">
-            {receiveSession ? (
-              <>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <Chip variant="caption" color="lime">
-                      收件开启
-                    </Chip>
-                    <span className="text-body-2-regular text-text-secondary">{receiveStatus}</span>
-                  </div>
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    leadingIcon={RiShutDownLine}
-                    onClick={() => void stopReceive()}
-                  >
-                    关闭收件
-                  </Button>
-                </div>
-
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      void copyTextToClipboard(receiveSession.connection_code)
-                        .then(() => setToast("连接码已复制"))
-                        .catch(() => setError("剪贴板不可用"))
-                    }
-                    title="点击复制局域网连接码"
-                    className="flex flex-col gap-1 rounded-xl border border-border-button-default bg-background-primary-default p-3 text-start transition-colors hover:bg-background-primary-hover cursor-pointer"
-                  >
-                    <span className="flex items-center justify-between text-caption-1-medium text-text-tertiary">
-                      <span>局域网直连码</span>
-                      <RiFileCopyLine className="size-3.5" aria-hidden />
-                    </span>
-                    <code
-                      dir="ltr"
-                      className="truncate font-mono text-body-2-medium text-text-primary select-text"
-                    >
-                      {receiveSession.connection_code}
-                    </code>
-                  </button>
-
-                  {receiveSession.irohConnectionCode && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        void copyTextToClipboard(receiveSession.irohConnectionCode ?? "")
-                          .then(() => setToast("跨网连接码已复制"))
-                          .catch(() => setError("剪贴板不可用"))
-                      }
-                      title="点击复制跨网连接码"
-                      className="flex flex-col gap-1 rounded-xl border border-border-button-default bg-background-primary-default p-3 text-start transition-colors hover:bg-background-primary-hover cursor-pointer"
-                    >
-                      <span className="flex items-center justify-between text-caption-1-medium text-text-tertiary">
-                        <span>跨网 iroh 连接码</span>
-                        <RiFileCopyLine className="size-3.5" aria-hidden />
-                      </span>
-                      <code
-                        dir="ltr"
-                        className="truncate font-mono text-body-2-medium text-text-primary select-text"
-                      >
-                        {receiveSession.irohConnectionCode}
-                      </code>
-                    </button>
-                  )}
-                </div>
-              </>
-            ) : (
-              <div className="flex items-center justify-between gap-4">
-                <div className="min-w-0">
-                  <div className="text-body-medium text-text-primary">接收文件</div>
-                  <p className="mt-0.5 text-body-2-regular text-text-secondary">
-                    打开后，同网设备可自动发现这台电脑，或把连接码发给对方直接传文件。
-                  </p>
-                </div>
-                <Button
-                  variant="primary"
-                  size="small"
-                  leadingIcon={RiPlayCircleLine}
-                  disabled={busy === "receive"}
-                  onClick={() => void startReceive({ silent: true })}
-                >
-                  打开收件
-                </Button>
-              </div>
-            )}
-          </section>
-
-          {/* Nearby Devices (shown when sidebar is collapsed) */}
+          {/* Nearby Devices (ONLY shown when left sidebar is collapsed) */}
           {showDevices && (
-            <section className="flex flex-col gap-2.5">
-              <div className="text-caption-1-semibold text-text-tertiary">
+            <section className="flex flex-col gap-2">
+              <div className="px-1 text-caption-1-semibold text-text-tertiary">
                 {dragActive ? "拖到设备上松手即发" : "附近的设备"}
               </div>
               {rows.length === 0 ? (
-                <div className="flex flex-col gap-3 rounded-2xl border border-dashed border-border-button-default bg-background-secondary-default p-4">
-                  <div className="text-body-medium text-text-primary">还没有发现设备</div>
-                  <p className="text-body-2-regular text-text-secondary">
-                    确认对方也打开了 NekoDrop 且在同一网络；或打开收件等对方主动发来，手里有对方连接码时也可以直接按码发送。
-                  </p>
-                  <div className="flex flex-wrap gap-2">
-                    {!receiveSession && (
-                      <Button
-                        variant="primary"
-                        size="small"
-                        disabled={busy === "receive"}
-                        onClick={() => void startReceive({ silent: true })}
-                      >
-                        打开收件
-                      </Button>
-                    )}
-                    <Button variant="secondary" size="small" onClick={() => setCodeOpen(true)}>
-                      通过连接码发送
-                    </Button>
-                  </div>
+                <div className="rounded-2xl border border-dashed border-border-button-default bg-background-primary-default p-4 text-body-2-regular text-text-secondary">
+                  还没有发现设备。确认对方也打开了 NekoDrop，或点底部 + 通过连接码发送。
                 </div>
               ) : (
                 <div className="flex flex-col gap-2">
@@ -348,7 +237,7 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
                           "flex items-center gap-3 rounded-2xl border p-3 transition-colors",
                           dragActive
                             ? "border-accent-500 bg-accent-500/10"
-                            : "border-border-button-default bg-background-secondary-default"
+                            : "border-border-button-default bg-background-primary-default"
                         )}
                       >
                         <Avatar
@@ -387,7 +276,7 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
                     ) : (
                       <div
                         key={row.id}
-                        className="flex items-center gap-3 rounded-2xl border border-border-button-default bg-background-secondary-default p-3 opacity-60"
+                        className="flex items-center gap-3 rounded-2xl border border-border-button-default bg-background-primary-default p-3 opacity-60"
                       >
                         <Avatar
                           size="md"
@@ -410,32 +299,107 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
             </section>
           )}
 
-          {/* Recent Transfers */}
-          <section className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-caption-1-semibold text-text-tertiary">最近传输</span>
-              <Button
-                variant="ghost"
-                size="xs"
-                trailingIcon={RiArrowRightSLine}
-                onClick={() => setMode("transfers")}
-              >
-                查看全部
-              </Button>
-            </div>
-
-            {transfers.length === 0 ? (
-              <div className="flex items-center gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default px-4 py-3 text-body-2-regular text-text-tertiary">
-                <RiInboxArchiveLine className="size-4" aria-hidden />
-                <span>没有历史传输记录</span>
+          {/* On-demand inline panels opened from the + menu */}
+          {bundleOpen && (
+            <section className="flex flex-col gap-3 rounded-3xl border border-border-button-default bg-background-primary-default p-4 shadow-card">
+              <div className="flex items-center justify-between">
+                <span className="text-body-medium text-text-primary">从目录打包发送（资料包）</span>
+                <Button variant="ghost" size="xs" onClick={() => setBundleOpen(false)}>
+                  收起
+                </Button>
               </div>
-            ) : (
-              <div className="flex flex-col divide-y divide-separator-border overflow-hidden rounded-2xl border border-border-button-default bg-background-secondary-default">
+              <div className="grid gap-2.5 sm:grid-cols-2">
+                <Input
+                  label="资料包名称"
+                  size="small"
+                  placeholder="例如：项目技能包"
+                  value={manualBundleDisplayName}
+                  onChange={setManualBundleDisplayName}
+                />
+                <Select
+                  label="资料包类型"
+                  size="sm"
+                  selectedKey={manualBundleType}
+                  onSelectionChange={(key) => setManualBundleType(String(key))}
+                >
+                  {BUNDLE_TYPES.map((type) => (
+                    <SelectItem key={type} id={type}>
+                      {type}
+                    </SelectItem>
+                  ))}
+                </Select>
+              </div>
+              <div className="flex flex-wrap items-end gap-2">
+                <Input
+                  label="来源应用"
+                  size="small"
+                  placeholder="例如：Claude Code"
+                  value={manualBundleSourceApp}
+                  onChange={setManualBundleSourceApp}
+                  className="min-w-[160px] flex-1"
+                />
+                <Button variant="secondary" size="small" onClick={() => void chooseManualBundleSourceDir()}>
+                  {manualBundleSourcePath ? "已选择目录" : "选择目录"}
+                </Button>
+                <Button
+                  variant="primary"
+                  size="small"
+                  disabled={!manualBundleSourcePath}
+                  onClick={() => void createManualBundleForSend()}
+                >
+                  创建并发送
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {codeOpen && (
+            <section className="flex flex-wrap items-center gap-2 rounded-2xl border border-border-button-default bg-background-primary-default p-3 shadow-card">
+              <Input
+                aria-label="对方连接码"
+                size="small"
+                placeholder="粘贴对方连接码（支持局域网与跨网码）"
+                value={connectionCode}
+                onChange={setConnectionCode}
+                className="min-w-[220px] flex-1"
+              />
+              <Button
+                variant="primary"
+                size="small"
+                disabled={connectionCode.trim().length === 0 || busy === "send"}
+                onClick={() => void sendCurrentTransfer()}
+              >
+                按码发送…
+              </Button>
+              <Button variant="secondary" size="small" onClick={() => setCodeOpen(false)}>
+                收起
+              </Button>
+            </section>
+          )}
+
+          {/* Compact Recent Transfers */}
+          {transfers.length > 0 && (
+            <section className="flex flex-col gap-2">
+              <div className="flex items-center justify-between px-1">
+                <span className="text-caption-1-semibold text-text-tertiary">最近传输</span>
+                <Button
+                  variant="ghost"
+                  size="xs"
+                  trailingIcon={RiArrowRightSLine}
+                  onClick={() => setMode("transfers")}
+                >
+                  查看全部
+                </Button>
+              </div>
+
+              <div className="flex flex-col divide-y divide-separator-border overflow-hidden rounded-2xl border border-border-button-default bg-background-primary-default">
                 {transfers.slice(0, 5).map((item) => {
                   const statusColor =
                     item.status === "failed"
                       ? "rose"
-                      : item.status === "completed" || item.status === "succeeded" || item.status === "done"
+                      : item.status === "completed" ||
+                          item.status === "succeeded" ||
+                          item.status === "done"
                         ? "lime"
                         : "neutral";
                   const statusText =
@@ -452,7 +416,7 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
                             : item.status;
                   return (
                     <div key={item.id} className="flex items-center gap-3 px-3.5 py-2.5">
-                      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-background-tertiary-default text-foreground-icon-secondary">
+                      <span className="inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-background-secondary-default text-foreground-icon-secondary">
                         {item.direction === "send" ? (
                           <RiArrowUpLine className="size-4" aria-hidden />
                         ) : (
@@ -474,121 +438,20 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
                   );
                 })}
               </div>
-            )}
-          </section>
-
-          {/* Collapsible Bundle Builder & Connection Code Send */}
-          <section className="flex flex-col gap-2">
-            {bundleOpen ? (
-              <div className="flex flex-col gap-3 rounded-2xl border border-border-button-default bg-background-secondary-default p-4">
-                <div className="flex items-center justify-between">
-                  <span className="text-body-medium text-text-primary">从目录打包发送（资料包）</span>
-                  <Button variant="ghost" size="xs" onClick={() => setBundleOpen(false)}>
-                    收起
-                  </Button>
-                </div>
-                <div className="grid gap-2.5 sm:grid-cols-2">
-                  <Input
-                    label="资料包名称"
-                    size="small"
-                    placeholder="例如：项目技能包"
-                    value={manualBundleDisplayName}
-                    onChange={setManualBundleDisplayName}
-                  />
-                  <Select
-                    label="资料包类型"
-                    size="sm"
-                    selectedKey={manualBundleType}
-                    onSelectionChange={(key) => setManualBundleType(String(key))}
-                  >
-                    {BUNDLE_TYPES.map((type) => (
-                      <SelectItem key={type} id={type}>
-                        {type}
-                      </SelectItem>
-                    ))}
-                  </Select>
-                </div>
-                <div className="flex flex-wrap items-end gap-2">
-                  <Input
-                    label="来源应用"
-                    size="small"
-                    placeholder="例如：Claude Code"
-                    value={manualBundleSourceApp}
-                    onChange={setManualBundleSourceApp}
-                    className="min-w-[160px] flex-1"
-                  />
-                  <Button variant="secondary" size="small" onClick={() => void chooseManualBundleSourceDir()}>
-                    {manualBundleSourcePath ? "已选择目录" : "选择目录"}
-                  </Button>
-                  <Button
-                    variant="primary"
-                    size="small"
-                    disabled={!manualBundleSourcePath}
-                    onClick={() => void createManualBundleForSend()}
-                  >
-                    创建并发送
-                  </Button>
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                <Button
-                  variant="ghost"
-                  size="small"
-                  leadingIcon={RiFolderZipLine}
-                  onClick={() => setBundleOpen(true)}
-                >
-                  从目录打包发送（资料包）
-                </Button>
-                {!codeOpen && (
-                  <Button
-                    variant="ghost"
-                    size="small"
-                    leadingIcon={RiLink}
-                    onClick={() => setCodeOpen(true)}
-                  >
-                    通过连接码发送
-                  </Button>
-                )}
-              </div>
-            )}
-
-            {codeOpen && (
-              <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default p-3">
-                <Input
-                  aria-label="对方连接码"
-                  size="small"
-                  placeholder="粘贴对方连接码（支持局域网与跨网码）"
-                  value={connectionCode}
-                  onChange={setConnectionCode}
-                  className="min-w-[220px] flex-1"
-                />
-                <Button
-                  variant="primary"
-                  size="small"
-                  disabled={connectionCode.trim().length === 0 || busy === "send"}
-                  onClick={() => void sendCurrentTransfer()}
-                >
-                  按码发送…
-                </Button>
-                <Button variant="secondary" size="small" onClick={() => setCodeOpen(false)}>
-                  收起
-                </Button>
-              </div>
-            )}
-          </section>
+            </section>
+          )}
         </div>
         <ScrollFade progress={streamFade.progress} />
       </div>
 
-      {/* Unified Bottom Muse-style Composer */}
-      <div className="shrink-0 border-t border-separator-border bg-background-primary-default px-4 py-3">
+      {/* Floating Muse Bottom Composer Pill */}
+      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-20 flex flex-col items-center gap-2 px-4">
         {(selectedPaths.length > 0 || manualPaths.trim()) && (
-          <div className="mb-2.5 flex flex-wrap items-center gap-1.5">
+          <div className="pointer-events-auto flex w-full max-w-[672px] flex-wrap items-center gap-1.5 rounded-2xl border border-border-button-default bg-background-primary-default px-3 py-2 shadow-card">
             {selectedPaths.map((path) => (
               <span
                 key={path}
-                className="inline-flex items-center gap-1 rounded-lg border border-border-button-default bg-background-secondary-default ps-2 pe-1 py-1 text-caption-1-medium text-text-primary"
+                className="inline-flex items-center gap-1 rounded-full border border-border-button-default bg-background-secondary-default ps-2.5 pe-1.5 py-0.5 text-caption-1-medium text-text-primary"
               >
                 <RiFile3Line className="size-3.5 text-foreground-icon-tertiary" aria-hidden />
                 <span className="max-w-[160px] truncate">{path.split(/[\\/]/).pop()}</span>
@@ -596,34 +459,35 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
                   type="button"
                   aria-label="移除附件"
                   onClick={() => removePath(path)}
-                  className="inline-flex size-4 items-center justify-center rounded text-foreground-icon-tertiary hover:bg-background-tertiary-default hover:text-foreground-icon-primary cursor-pointer"
+                  className="inline-flex size-4 items-center justify-center rounded-full text-foreground-icon-tertiary hover:bg-background-tertiary-default hover:text-foreground-icon-primary cursor-pointer"
                 >
                   <RiCloseLine className="size-3" aria-hidden />
                 </button>
               </span>
             ))}
             <Button variant="ghost" size="xs" onClick={clearQueue}>
-              清空附件
+              清空
             </Button>
             {scanStatus && (
-              <span className="text-caption-1-medium text-text-tertiary">正在准备文件…</span>
+              <span className="text-caption-1-medium text-text-tertiary">准备中…</span>
             )}
-            {plan && <span className="text-caption-1-medium text-text-tertiary">清单已准备</span>}
+            {plan && <span className="text-caption-1-medium text-text-tertiary">清单就绪</span>}
           </div>
         )}
 
-        <div className="relative flex items-end gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default p-2">
-          {/* + Attachment menu */}
+        <div className="pointer-events-auto relative flex w-full max-w-[672px] items-center gap-2 rounded-full border border-border-button-hover bg-background-primary-default py-1.5 ps-2 pe-1.5 shadow-dropdown">
+          {/* + Action Popover */}
           <div className="relative">
             <IconButton
-              aria-label="添加文件或选项"
+              aria-label="添加文件、资料包或连接码"
               aria-expanded={plusOpen}
               icon={RiAddLine}
               size="small"
               onClick={() => setPlusOpen((v) => !v)}
+              className="rounded-full"
             />
             {plusOpen && (
-              <div className="absolute bottom-11 start-0 z-30 flex w-48 flex-col gap-1 rounded-2xl border border-border-button-default bg-background-primary-default p-1.5 shadow-dropdown">
+              <div className="absolute bottom-12 start-0 z-40 flex w-56 flex-col gap-1 rounded-2xl border border-border-button-default bg-background-primary-default p-1.5 shadow-dropdown">
                 <Button
                   variant="ghost"
                   size="small"
@@ -658,7 +522,7 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
                   }}
                   className="w-full justify-start"
                 >
-                  创建资料包
+                  从目录打包资料包
                 </Button>
                 <Button
                   variant="ghost"
@@ -676,19 +540,12 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
             )}
           </div>
 
-          <Chip variant="caption" color={target ? "blue" : "neutral"} className="mb-1 shrink-0 gap-1">
-            <RiMacbookLine className="size-3.5" aria-hidden />
-            <span className="max-w-[110px] truncate">
-              {target ? aliasById.get(target.id) ?? target.name : "未选目标"}
-            </span>
-          </Chip>
-
           <TextareaBase
             aria-label="发送文本消息"
             rows={1}
             autoResize
-            maxRows={4}
-            fieldClassName="flex-1 bg-transparent ring-0 p-1"
+            maxRows={3}
+            fieldClassName="flex-1 bg-transparent ring-0 py-1 px-1"
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => {
@@ -698,11 +555,20 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
               }
             }}
             placeholder={
-              target
-                ? "输入文本，⌘↩ 发送（也可拖文件到左侧设备行）"
-                : "先选择目标设备，或点 + 通过连接码发送"
+              targetName
+                ? `输入文本 ⌘↩ 直发至 ${targetName}，或点 + 选文件…`
+                : "输入文本，或点 + 选择文件 / 资料包 / 连接码…"
             }
           />
+
+          <Chip
+            variant="caption"
+            color={targetName ? "blue" : "neutral"}
+            className="shrink-0 gap-1 rounded-full px-2.5"
+          >
+            <RiMacbookLine className="size-3.5" aria-hidden />
+            <span className="max-w-[110px] truncate">{targetName ?? "未选目标"}</span>
+          </Chip>
 
           <Button
             variant="primary"
@@ -712,8 +578,8 @@ export function HomeView({ showDevices = true }: { showDevices?: boolean }) {
             aria-label="发送文本"
             disabled={!canSend}
             onClick={() => void submitText()}
-            title={target ? `发送至 ${target.name}（⌘↩）` : "先选目标"}
-            className="mb-0.5 rounded-full"
+            title={targetName ? `发送至 ${targetName}（⌘↩）` : "先选目标"}
+            className="rounded-full"
           />
         </div>
       </div>

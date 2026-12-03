@@ -16,7 +16,8 @@ import { isPendingInboxBundle } from "./bundleState";
 import { shouldShowActiveTransferBar } from "./transferProgress";
 
 /**
- * 应用外壳：BoardUI 语义化 Token + 三栏悬浮工作区（顶部状态条 + 左侧设备导航 + 主舞台 + 右侧控制中心）。
+ * 应用外壳：Studio 三栏悬浮工作区 + BoardUI 语义化组件体系。
+ * 左侧设备栏与右侧控制中心为悬浮圆角面板，中间主舞台保持通透低噪。
  */
 function AppContent() {
   const {
@@ -94,17 +95,24 @@ function AppContent() {
         onOpenInbox={() => setInboxOpen(true)}
       />
 
-      <div className="flex min-h-0 flex-1 gap-3 px-3 pb-3 pt-1">
+      <div className="flex min-h-0 flex-1 gap-3 px-3.5 pb-3.5 pt-0.5">
         {sidebarOpen && (
           <Rail inboxCount={inboxCount} onToggleInbox={() => setInboxOpen((v) => !v)} />
         )}
 
-        <main className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default shadow-card">
+        <main
+          className={cx(
+            "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-3xl",
+            home
+              ? "bg-transparent"
+              : "border border-border-button-default bg-background-primary-default shadow-card"
+          )}
+        >
           {renderMain()}
         </main>
 
         {panelOpen && (
-          <aside className="flex min-h-0 w-[308px] shrink-0 flex-col overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default shadow-sidebar">
+          <aside className="flex min-h-0 w-[306px] shrink-0 flex-col overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default shadow-sidebar">
             <TransferPanel section={home ? "control" : "all"} onClose={() => setPanelOpen(false)} />
           </aside>
         )}
@@ -139,13 +147,13 @@ function AppContent() {
       <InboxDrawer isOpen={inboxOpen} onClose={() => setInboxOpen(false)} />
 
       {(error || toast) && (
-        <div className="pointer-events-none fixed bottom-5 start-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2">
+        <div className="pointer-events-none fixed top-16 start-1/2 z-50 flex -translate-x-1/2 flex-col items-center gap-2">
           {error && (
             <div
               role="alert"
               className={cx(
-                "pointer-events-auto flex items-center gap-2 rounded-2xl border border-border-error-default bg-background-primary-default px-3.5 py-2 shadow-dropdown",
-                "text-body-medium text-text-error-primary"
+                "pointer-events-auto flex items-center gap-2 rounded-full border border-border-error-default bg-background-primary-default px-4 py-2 shadow-dropdown",
+                "text-body-2-medium text-text-error-primary"
               )}
             >
               <RiErrorWarningLine className="size-4 shrink-0 text-text-error-primary" aria-hidden />
@@ -155,8 +163,8 @@ function AppContent() {
           {toast && (
             <div
               className={cx(
-                "pointer-events-auto flex items-center gap-2 rounded-2xl border border-border-button-default bg-background-primary-default px-3.5 py-2 shadow-dropdown",
-                "text-body-medium text-text-primary"
+                "pointer-events-auto flex items-center gap-2 rounded-full border border-border-button-default bg-background-primary-default px-4 py-2 shadow-dropdown",
+                "text-body-2-medium text-text-primary"
               )}
             >
               <RiCheckboxCircleLine className="size-4 shrink-0 text-status-lime-text" aria-hidden />

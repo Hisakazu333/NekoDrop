@@ -10,8 +10,8 @@ import {
   RiCloseLine,
   RiDeleteBinLine,
   RiSettings3Line,
-  RiCheckboxCircleLine,
-  RiMacbookLine
+  RiMacbookLine,
+  RiCheckLine
 } from "@remixicon/react";
 import { Button } from "@/components/base/buttons/button";
 import { CloseButton } from "@/components/base/buttons/close-button";
@@ -44,8 +44,7 @@ interface TransferPanelProps {
 }
 
 /**
- * 右侧控制中心 & 主舞台活动卡（BoardUI SegmentedControl / Switch / Select / Input / Button）。
- * 独立展示发送与接收状态，避免同时收发串台。
+ * 右侧控制中心 & 主舞台活动卡（BoardUI 组件 + Muse × Studio 审批与三步协议确认卡片）。
  */
 export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) {
   const {
@@ -104,10 +103,6 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
     pushStatus(transferStatus);
   }
 
-  const hasAnything = Boolean(
-    pendingPairingRequest || pendingReceiveOffer || activeStatuses.length > 0
-  );
-
   const renderStatusCard = (status: TransferStatusDto, idx: number) => {
     const phase = status.phase;
     const isSend = status.direction === "send";
@@ -132,7 +127,7 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
       connecting: "连接中",
       negotiating: "协商加密会话",
       transferring: isSend ? "正在发送" : "正在接收",
-      verifying: "校验完整性",
+      verifying: isSend ? "等待对方校验落盘" : "校验完整性",
       done: isSend ? "发送完成" : "接收完成",
       succeeded: isSend ? "发送完成" : "接收完成",
       failed: isSend ? "发送失败" : "接收失败",
@@ -150,19 +145,30 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
             ? "neutral"
             : "blue";
 
+    const stepAuthDone = !["connecting", "negotiating", "awaiting_approval"].includes(phase);
+    const stepTransferDone = ["verifying", "completed", "succeeded", "done"].includes(phase);
+    const stepAckDone = ["completed", "succeeded", "done"].includes(phase);
+
     return (
       <div
         key={`${status.direction}-${idx}`}
         className={cx(
-          "flex flex-col gap-3 rounded-2xl border p-4",
+          "flex flex-col gap-3 rounded-3xl border p-4 shadow-card",
           phase === "failed"
-            ? "border-border-error-default bg-background-secondary-default"
-            : "border-border-button-default bg-background-secondary-default"
+            ? "border-border-error-default bg-background-primary-default"
+            : "border-border-button-default bg-background-primary-default"
         )}
       >
         <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 items-center gap-2">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-xl bg-background-tertiary-default text-foreground-icon-primary">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <span
+              className={cx(
+                "inline-flex size-9 shrink-0 items-center justify-center rounded-xl",
+                isSend
+                  ? "bg-accent-500/15 text-accent-500"
+                  : "bg-status-lime-background text-status-lime-text"
+              )}
+            >
               {isSend ? (
                 <RiArrowUpLine className="size-4" aria-hidden />
               ) : (
@@ -181,37 +187,88 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
               </div>
             </div>
           </div>
-          <Chip variant="caption" color={chipColor}>
-            {status.total_bytes > 0 && !isTerminal ? `${percent}%` : isSend ? "发送" : "接收"}
+          <Chip variant="caption" color={chipColor} className="rounded-full px-2">
+            {speed != null && speed > 0 && !isTerminal
+              ? `${formatBytes(speed)}/s${eta ? ` · 剩 ${eta}` : ""}`
+              : status.total_bytes > 0 && !isTerminal
+                ? `${percent}%`
+                : isSend
+                  ? "发送"
+                  : "接收"}
           </Chip>
         </div>
 
         {status.total_bytes > 0 && (
-          <div className="flex flex-col gap-1.5">
+          <div className="flex flex-col gap-2.5 rounded-2xl bg-background-secondary-default p-3">
+            <div className="flex items-center justify-between text-caption-1-medium text-text-secondary tabular-nums">
+              <span>
+                {formatBytes(status.bytes_transferred)} / {formatBytes(status.total_bytes)}
+              </span>
+              <span className="text-text-primary">{percent}%</span>
+            </div>
             <div className="h-1.5 w-full overflow-hidden rounded-full bg-background-tertiary-default">
               <div
                 className={cx(
                   "h-full rounded-full transition-[width] duration-200 ease-out",
-                  phase === "failed" ? "bg-status-rose-text" : "bg-accent-500"
+                  phase === "failed"
+                    ? "bg-status-rose-text"
+                    : isSend
+                      ? "bg-accent-500"
+                      : "bg-status-lime-text"
                 )}
                 style={{ width: `${percent}%` }}
               />
             </div>
-            <div className="flex items-center justify-between text-caption-1-medium text-text-tertiary tabular-nums">
-              <span>
-                {formatBytes(status.bytes_transferred)} / {formatBytes(status.total_bytes)}
-              </span>
-              {speed != null && speed > 0 && !isTerminal && (
-                <span>
-                  {formatBytes(speed)}/s{eta ? ` · 剩 ${eta}` : ""}
+
+            {/* 3-Step Protocol Ack indicator (from Muse Studio prototype) */}
+            {isSend && phase !== "failed" && phase !== "cancelled" && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-text-tertiary">
+                <span
+                  className={cx(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5",
+                    stepAuthDone
+                      ? "bg-status-lime-background text-status-lime-text"
+                      : "bg-background-primary-default text-text-primary"
+                  )}
+                >
+                  {stepAuthDone && <RiCheckLine className="size-3" aria-hidden />}
+                  会话认证
                 </span>
-              )}
-            </div>
+                <span>→</span>
+                <span
+                  className={cx(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5",
+                    stepTransferDone
+                      ? "bg-status-lime-background text-status-lime-text"
+                      : phase === "transferring"
+                        ? "bg-accent-500/15 text-accent-500 font-medium"
+                        : "bg-background-primary-default text-text-tertiary"
+                  )}
+                >
+                  {stepTransferDone && <RiCheckLine className="size-3" aria-hidden />}
+                  加密帧传输
+                </span>
+                <span>→</span>
+                <span
+                  className={cx(
+                    "inline-flex items-center gap-1 rounded-full px-2 py-0.5",
+                    stepAckDone
+                      ? "bg-status-lime-background text-status-lime-text"
+                      : phase === "verifying"
+                        ? "bg-accent-500/15 text-accent-500 font-medium"
+                        : "bg-background-primary-default text-text-tertiary"
+                  )}
+                >
+                  {stepAckDone && <RiCheckLine className="size-3" aria-hidden />}
+                  对方校验落盘
+                </span>
+              </div>
+            )}
           </div>
         )}
 
         {!isTerminal && (
-          <div className="flex items-center justify-end gap-2">
+          <div className="flex items-center gap-2">
             {isSend && (
               <Button
                 variant="secondary"
@@ -220,8 +277,9 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
                 disabled={busy === "cancel-transfer"}
                 onClick={() => void pauseCurrentTransfer()}
                 title="暂停，继续时从断点接着传"
+                className="flex-1 rounded-full"
               >
-                暂停
+                暂停（保留断点）
               </Button>
             )}
             <Button
@@ -229,6 +287,7 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
               size="small"
               leadingIcon={RiCloseLine}
               onClick={() => void cancelCurrentTransfer()}
+              className="rounded-full"
             >
               取消
             </Button>
@@ -238,14 +297,18 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
     );
   };
 
-  // 主舞台嵌入模式（无外层滚动和头部）
+  // 主舞台嵌入模式：仅在有待确认/进行中传输时展示高信任卡片，空闲时不堆噪音横幅
   if (section === "activity") {
+    if (!pendingPairingRequest && !pendingReceiveOffer && activeStatuses.length === 0) {
+      return null;
+    }
+
     return (
       <div className="flex flex-col gap-3">
         {pendingPairingRequest && (
-          <div className="flex flex-col gap-3 rounded-3xl border border-accent-500/40 bg-background-secondary-default p-4 shadow-xs">
+          <div className="flex flex-col gap-3.5 rounded-3xl border border-accent-500/40 bg-background-primary-default p-5 shadow-card">
             <div className="flex items-center justify-between gap-2">
-              <Chip variant="caption" color="orange">
+              <Chip variant="caption" color="blue" className="rounded-full px-2.5">
                 待确认 · 配对请求
               </Chip>
               <RiShieldKeyholeLine className="size-4 text-accent-500" aria-hidden />
@@ -254,21 +317,22 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
               <div className="text-headline-medium text-text-primary">
                 {pendingPairingRequest.device_name} 请求配对
               </div>
-              <p className="mt-0.5 text-body-2-regular text-text-secondary">
+              <p className="mt-1 text-body-2-regular text-text-secondary">
                 核对两台设备上的 6 位确认码一致后接受，后续传输将走已认证加密会话。
               </p>
             </div>
             <div
               dir="ltr"
-              className="rounded-2xl border border-border-button-default bg-background-primary-default py-3 text-center font-mono text-title-2-medium tracking-[0.22em] text-text-primary select-text"
+              className="rounded-2xl border border-border-button-default bg-background-secondary-default py-3 text-center font-mono text-title-2-medium tracking-[0.22em] text-text-primary select-text"
             >
               {pendingPairingRequest.pairing_code}
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
                 variant="secondary"
                 size="medium"
                 onClick={() => void respondPairingRequest(false)}
+                className="rounded-full"
               >
                 拒绝
               </Button>
@@ -277,6 +341,7 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
                 size="medium"
                 disabled={busy === "pair"}
                 onClick={() => void respondPairingRequest(true)}
+                className="rounded-full"
               >
                 接受配对
               </Button>
@@ -285,27 +350,48 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
         )}
 
         {pendingReceiveOffer && (
-          <div className="flex flex-col gap-3 rounded-3xl border border-accent-500/40 bg-background-secondary-default p-4 shadow-xs">
+          <div className="flex flex-col gap-3.5 rounded-3xl border border-accent-500/40 bg-background-primary-default p-5 shadow-card">
             <div className="flex items-center justify-between gap-2">
-              <Chip variant="caption" color="orange">
-                来件确认
+              <Chip variant="caption" color="blue" className="rounded-full px-2.5">
+                待确认 · 来件确认
               </Chip>
-              <RiInboxArchiveLine className="size-4 text-accent-500" aria-hidden />
+              <span className="font-mono text-caption-1-medium text-text-tertiary">
+                ID: {pendingReceiveOffer.transfer_id.slice(0, 10)}
+              </span>
             </div>
-            <div>
-              <div className="text-headline-medium text-text-primary">
-                {pendingReceiveOffer.sender_device_name ?? "未知设备"} 想发送文件
+            <div className="flex items-start gap-3">
+              <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-2xl bg-background-secondary-default text-accent-500">
+                <RiInboxArchiveLine className="size-5" aria-hidden />
+              </span>
+              <div className="min-w-0">
+                <div className="text-headline-medium text-text-primary">
+                  {pendingReceiveOffer.sender_device_name ?? "未知设备"} 想发送「
+                  {pendingReceiveOffer.root_name}」
+                </div>
+                <p className="mt-0.5 text-body-2-regular text-text-secondary">
+                  确认后将写入本机接收目录，并在落盘与 SHA-256 校验通过后向对方返回最终确认。
+                </p>
               </div>
-              <p className="mt-0.5 text-body-2-regular text-text-secondary">
-                {pendingReceiveOffer.root_name} · {pendingReceiveOffer.file_count} 个文件 ·{" "}
-                {formatBytes(pendingReceiveOffer.total_bytes)}
-              </p>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex items-center justify-between gap-3 rounded-2xl bg-background-secondary-default px-3.5 py-3">
+              <div className="min-w-0">
+                <div className="truncate text-body-2-medium text-text-primary">
+                  {pendingReceiveOffer.file_count} 个文件 · 支持断点续传
+                </div>
+                <div className="text-caption-1-medium text-status-lime-text">
+                  已认证加密通道
+                </div>
+              </div>
+              <span className="shrink-0 font-mono text-body-medium text-text-primary tabular-nums">
+                {formatBytes(pendingReceiveOffer.total_bytes)}
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5">
               <Button
                 variant="secondary"
                 size="medium"
                 onClick={() => void respondReceiveOffer(false)}
+                className="rounded-full"
               >
                 拒绝
               </Button>
@@ -313,6 +399,7 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
                 variant="primary"
                 size="medium"
                 onClick={() => void respondReceiveOffer(true)}
+                className="rounded-full"
               >
                 允许接收
               </Button>
@@ -321,20 +408,6 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
         )}
 
         {activeStatuses.map((status, idx) => renderStatusCard(status, idx))}
-
-        {!hasAnything && (
-          <div className="flex items-center gap-3 rounded-2xl border border-border-button-default bg-background-secondary-default px-4 py-3">
-            <span className="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-status-lime-background text-status-lime-text">
-              <RiCheckboxCircleLine className="size-4" aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <div className="text-body-medium text-text-primary">当前空闲，没有进行中的传输</div>
-              <div className="text-caption-1-medium text-text-tertiary">
-                拖文件到左侧设备行松手即发，或在底部输入框直接发文本与附件
-              </div>
-            </div>
-          </div>
-        )}
       </div>
     );
   }
@@ -459,7 +532,7 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
                   <div className="flex items-center justify-between gap-2">
                     <span className="flex items-center gap-1.5 text-body-medium text-text-primary">
                       <RiTimeLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
-                      队列 · {sendQueue.length} 项
+                      待发队列 · {sendQueue.length}
                     </span>
                     <Button
                       variant="ghost"
@@ -525,18 +598,18 @@ export function TransferPanel({ onClose, section = "all" }: TransferPanelProps) 
               <div className="flex flex-col gap-2 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
                 <div className="flex items-center gap-1.5 text-body-medium text-text-primary">
                   <RiMacbookLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
-                  通道状态
+                  收发通道状态
                 </div>
                 <div className="flex items-center justify-between gap-2 text-body-2-regular">
-                  <span className="text-text-secondary">发送通道</span>
+                  <span className="text-text-secondary">发送槽 (Send)</span>
                   <span className="truncate text-body-2-medium text-text-primary">
                     {sendTransferStatus?.message ?? "空闲"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between gap-2 text-body-2-regular">
-                  <span className="text-text-secondary">接收通道</span>
-                  <span className="truncate text-body-2-medium text-text-primary">
-                    {receiveTransferStatus?.message ?? (snapshot ? "就绪" : "未连接宿主")}
+                  <span className="text-text-secondary">接收槽 (TCP / iroh)</span>
+                  <span className="truncate text-body-2-medium text-status-lime-text">
+                    {receiveTransferStatus?.message ?? (snapshot ? "就绪 · 隔离锁" : "未连接宿主")}
                   </span>
                 </div>
               </div>
