@@ -260,21 +260,22 @@ export function SettingsView() {
                 <div className="text-body-2-medium text-text-primary">未配对设备发送时</div>
                 <div className="text-caption-1-medium text-text-tertiary">可信设备不受此限制</div>
               </div>
-              <SegmentedControl
-                id="receive-policy"
-                aria-label="未配对设备接收策略"
-                selectedKeys={[receivePolicy]}
-                isDisabled={busy === "receive-policy"}
-                onSelectionChange={(keys) => {
-                  const next = Array.from(keys)[0];
-                  if (next === "always_ask" || next === "block_all") {
-                    void updateReceivePolicy(next);
-                  }
-                }}
-              >
-                <SegmentedControlItem id="always_ask">每次询问</SegmentedControlItem>
-                <SegmentedControlItem id="block_all">全部拒绝</SegmentedControlItem>
-              </SegmentedControl>
+              <div id="receive-policy">
+                <SegmentedControl
+                  aria-label="未配对设备接收策略"
+                  selectedKeys={[receivePolicy]}
+                  isDisabled={busy === "receive-policy"}
+                  onSelectionChange={(keys) => {
+                    const next = Array.from(keys)[0];
+                    if (next === "always_ask" || next === "block_all") {
+                      void updateReceivePolicy(next);
+                    }
+                  }}
+                >
+                  <SegmentedControlItem id="always_ask">每次询问</SegmentedControlItem>
+                  <SegmentedControlItem id="block_all">全部拒绝</SegmentedControlItem>
+                </SegmentedControl>
+              </div>
             </div>
           </div>
         </section>
