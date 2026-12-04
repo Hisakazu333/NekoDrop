@@ -6,6 +6,7 @@ mod discovery;
 mod local_bridge_authorizations;
 mod local_bridge_runtime;
 mod network;
+mod remote_access;
 mod transfer_history;
 mod tray;
 mod trusted_devices;
@@ -58,6 +59,17 @@ pub fn run() {
             commands::get_last_receive_report,
             commands::get_pending_receive_offer,
             commands::get_pending_pairing_request,
+            commands::remote_access_get_workspace,
+            commands::remote_access_list_directory,
+            commands::remote_access_read_file,
+            commands::remote_access_write_file,
+            commands::remote_access_create_directory,
+            commands::remote_access_rename,
+            commands::remote_access_delete,
+            commands::remote_access_start_terminal,
+            commands::remote_access_terminal_input,
+            commands::remote_access_poll_terminal,
+            commands::remote_access_close_terminal,
             commands::respond_receive_offer,
             commands::respond_pairing_request,
             commands::get_transfer_status,
@@ -90,6 +102,13 @@ pub fn run() {
             let state = app.state::<AppState>();
             discovery::start_discovery(&state);
             local_bridge_runtime::start_local_bridge_runtime(&state);
+            if let Err(error) = remote_access::start_remote_access_listener(
+                state.remote_access_runtime.clone(),
+                state.device_identity.clone(),
+                state.trusted_devices.clone(),
+            ) {
+                eprintln!("nekodrop: {error}");
+            }
             commands::start_local_bridge_runtime_worker(app.handle().clone());
             Ok(())
         })

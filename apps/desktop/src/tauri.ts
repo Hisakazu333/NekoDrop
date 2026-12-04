@@ -65,7 +65,14 @@ type CommandName =
   | "run_local_bridge_runtime_worker_once"
   | "prune_local_bridge_authorizations"
   | "handle_local_bridge_request"
-  | "confirm_local_bridge_authorization";
+  | "confirm_local_bridge_authorization"
+  | "remote_access_list_directory"
+  | "remote_access_read_file"
+  | "remote_access_write_file"
+  | "remote_access_start_terminal"
+  | "remote_access_terminal_input"
+  | "remote_access_poll_terminal"
+  | "remote_access_close_terminal";
 
 export async function invokeCommand<T>(
   command: CommandName,

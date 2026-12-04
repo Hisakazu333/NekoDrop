@@ -339,6 +339,8 @@ fn desktop_capabilities() -> Vec<Capability> {
         Capability::FileSha256,
         Capability::DevicePairing,
         Capability::EncryptedSession,
+        Capability::AgentCommand,
+        Capability::DesktopAgentHost,
     ]
 }
 

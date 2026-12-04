@@ -10,6 +10,7 @@ import { HomeView } from "./components/HomeView";
 import { DevicesView } from "./components/DevicesView";
 import { HistoryView } from "./components/HistoryView";
 import { SettingsView } from "./components/SettingsView";
+import { RemoteWorkspaceView } from "./components/RemoteWorkspaceView";
 import { TransferPanel } from "./components/TransferPanel";
 import { InboxDrawer } from "./components/InboxDrawer";
 import { isPendingInboxBundle } from "./bundleState";
@@ -36,7 +37,8 @@ function AppContent() {
   const [inboxOpen, setInboxOpen] = useState(false);
   const [panelOpen, setPanelOpen] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(true);
-  const home = mode !== "devices" && mode !== "transfers" && mode !== "settings";
+  const remoteWorkspace = mode === "remote";
+  const home = mode !== "devices" && mode !== "transfers" && mode !== "remote" && mode !== "settings";
 
   const inboxCount =
     localBridgePendingActions.length + stagedBundles.filter(isPendingInboxBundle).length;
@@ -79,6 +81,8 @@ function AppContent() {
         return <HistoryView />;
       case "settings":
         return <SettingsView />;
+      case "remote":
+        return <RemoteWorkspaceView />;
       default:
         return <HomeView showDevices={!sidebarOpen} />;
     }
@@ -111,7 +115,7 @@ function AppContent() {
           {renderMain()}
         </main>
 
-        {panelOpen && (
+        {panelOpen && !remoteWorkspace && (
           <aside className="flex min-h-0 w-[306px] shrink-0 flex-col overflow-hidden rounded-3xl border border-border-button-default bg-background-primary-default shadow-sidebar">
             <TransferPanel section={home ? "control" : "all"} onClose={() => setPanelOpen(false)} />
           </aside>

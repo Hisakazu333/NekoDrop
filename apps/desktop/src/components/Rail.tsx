@@ -3,6 +3,7 @@ import {
   RiSendPlane2Line,
   RiMacbookLine,
   RiHistoryLine,
+  RiTerminalBoxLine,
   RiSettings3Line,
   RiInboxArchiveLine,
   RiShieldCheckLine,
@@ -72,6 +73,7 @@ export function Rail({ inboxCount, onToggleInbox }: RailProps) {
   const items = [
     { id: "home", icon: RiSendPlane2Line, label: "传输动态", activeMode: "send" as const },
     { id: "devices", icon: RiMacbookLine, label: "设备", activeMode: "devices" as const },
+    { id: "remote", icon: RiTerminalBoxLine, label: "工作区", activeMode: "remote" as const },
     { id: "transfers", icon: RiHistoryLine, label: "历史", activeMode: "transfers" as const },
     { id: "settings", icon: RiSettings3Line, label: "设置", activeMode: "settings" as const }
   ];
@@ -189,12 +191,12 @@ export function Rail({ inboxCount, onToggleInbox }: RailProps) {
       </button>
 
       {/* Bottom: Muse 4-icon Dock */}
-      <div className="grid grid-cols-4 gap-1 rounded-2xl bg-background-secondary-default p-1">
+      <div className="grid grid-cols-5 gap-1 rounded-2xl bg-background-secondary-default p-1">
         {items.map((item) => {
           const IconComp = item.icon;
           const active =
             item.activeMode === "send"
-              ? mode !== "devices" && mode !== "transfers" && mode !== "settings"
+              ? mode !== "devices" && mode !== "remote" && mode !== "transfers" && mode !== "settings"
               : mode === item.activeMode;
           return (
             <button
