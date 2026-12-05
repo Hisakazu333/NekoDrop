@@ -49,6 +49,15 @@ test("home workspace orders target row, open drop area, inline timeline, and pil
   assert.match(homeSource, /data-device-drop-id=\{device\.id\}/);
   assert.match(homeSource, /<TransferTimeline \/>/);
   assert.match(homeSource, /nd-composer/);
+  assert.match(homeSource, /nd-composer-sep/);
+  assert.match(homeSource, /nd-bundle-tray/);
+  const codeIdx = homeSource.indexOf("nd-code-inline");
+  const dropIdx = homeSource.indexOf("nd-drop-area");
+  const timelineIdx = homeSource.indexOf("<TransferTimeline />");
+  const bundleMountIdx = homeSource.indexOf("<BundleComposer ");
+  const composerIdx = homeSource.indexOf('className="nd-composer"');
+  assert.ok(codeIdx !== -1 && dropIdx !== -1 && codeIdx < dropIdx, "connection code drawer should sit directly under target bar above drop area");
+  assert.ok(timelineIdx !== -1 && bundleMountIdx !== -1 && composerIdx !== -1 && timelineIdx < bundleMountIdx && bundleMountIdx < composerIdx, "bundle tray should sit directly above bottom composer after timeline");
 });
 
 test("right inspector exposes receive switch, channel switcher, rate presets, and relay privacy notice", () => {
