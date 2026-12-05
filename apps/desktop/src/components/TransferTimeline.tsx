@@ -1,4 +1,4 @@
-import { RiArrowRightUpLine, RiFile3Line, RiHistoryLine, RiPauseLine, RiPlayLine, RiSendPlaneLine } from "@remixicon/react";
+import { RiFile3Line, RiHistoryLine, RiPauseLine, RiPlayLine, RiSendPlaneLine } from "@remixicon/react";
 import { Button, CloseButton } from "@/ui/controls";
 import { useAppContext } from "../context/AppContext";
 import { buildTransferProgressViewModel } from "../transferProgress";
@@ -16,17 +16,17 @@ export function TransferTimeline() {
 
   return (
     <section className="nd-timeline" aria-label="发送队列">
-      <div className="nd-timeline-heading">
-        <h2><RiSendPlaneLine aria-hidden /> 发送队列 <span>{sendQueue.length}</span></h2>
-        <div>
-          {sendQueue.some((entry) => !entry.inFlight) && <Button variant="ghost" size="xs" onClick={clearSendQueue}>清空</Button>}
-          <Button variant="ghost" size="xs" leadingIcon={RiHistoryLine} trailingIcon={RiArrowRightUpLine} onClick={() => setMode("transfers")}>历史</Button>
-        </div>
-      </div>
-      <div className="nd-timeline-track">
+      <span className="nd-timeline-label">
+        <RiSendPlaneLine aria-hidden />
+        <span>发送队列</span>
+        <span className="nd-mono-num">{sendQueue.length}</span>
+      </span>
+
+      <div className="nd-timeline-track tauri-no-drag">
         {status && progress && (
           <article className="nd-queue-clip nd-queue-active">
-            <div><strong>{progress.title}</strong><small title={progress.rootName}>{progress.rootName}</small></div>
+            <strong title={progress.rootName}>{progress.title}</strong>
+            <small title={progress.rootName}>{progress.rootName}</small>
             {active && <progress max={100} value={progress.progressPercent} aria-label="发送进度" />}
             {active ? (
               <div className="nd-queue-actions">
@@ -41,12 +41,20 @@ export function TransferTimeline() {
         {sendQueue.map((entry) => (
           <article className="nd-queue-clip" key={entry.id}>
             <RiFile3Line aria-hidden />
-            <div><strong title={entry.pathsText}>{entry.label}</strong><small>{entry.inFlight ? "发送中" : entry.paused ? "已暂停" : "排队中"}</small></div>
+            <strong title={entry.pathsText}>{entry.label}</strong>
+            <small>{entry.inFlight ? "发送中" : entry.paused ? "已暂停" : "排队中"}</small>
             {entry.paused && <Button size="xs" leadingIcon={RiPlayLine} onClick={() => resumeQueuedSendById(entry.id)}>继续</Button>}
             {!entry.inFlight && <CloseButton size="xs" aria-label={`移除 ${entry.label}`} onClick={() => cancelQueuedSend(entry.id)} />}
           </article>
         ))}
-        {!status && sendQueue.length === 0 && <p className="nd-empty-track">暂无待发任务</p>}
+        {!status && sendQueue.length === 0 && <span className="nd-empty-track">暂无排队任务</span>}
+      </div>
+
+      <div className="nd-timeline-end">
+        {sendQueue.some((entry) => !entry.inFlight) && (
+          <Button variant="ghost" size="xs" onClick={clearSendQueue}>清空</Button>
+        )}
+        <Button variant="ghost" size="xs" leadingIcon={RiHistoryLine} onClick={() => setMode("transfers")}>历史</Button>
       </div>
     </section>
   );

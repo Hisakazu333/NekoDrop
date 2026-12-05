@@ -13,7 +13,8 @@ import { useSendDomain } from "./send";
 import type { AppContextType } from "./appContextTypes";
 import { useInboxDomain } from "./inbox";
 import { useBridgeDomain } from "./bridge";
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { readInitialLocale, translate, writeLocale, type Locale } from "../i18n";
 import { listen } from "@tauri-apps/api/event";
 import { bindWindowDragDrop } from "../dragDrop";
 import { checkForUpdate, type UpdateInfo } from "../updateCheck";
@@ -131,6 +132,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [connectionCodeOpen, setConnectionCodeOpen] = useState(false);
   const [mode, setMode] = useState<ComposerMode>("send");
   const [appearance, setAppearance] = useState<AppearanceMode>(() => readInitialAppearance());
+  const [locale, setLocale] = useState<Locale>(() => readInitialLocale());
+  const t = useCallback(
+    (text: string, vars?: Record<string, string | number>) => translate(locale, text, vars),
+    [locale]
+  );
   const [autoCopyTextSnippets, setAutoCopyTextSnippetsState] = useState(() =>
     readTextSnippetAutoCopy()
   );
@@ -234,6 +240,10 @@ const {
     document.documentElement.classList.toggle("dark", appearance === "dark");
     window.localStorage.setItem(APPEARANCE_STORAGE_KEY, appearance);
   }, [appearance]);
+
+  useEffect(() => {
+    writeLocale(locale);
+  }, [locale]);
 
   useEffect(() => {
     if (!desktopRuntime) return;
@@ -851,6 +861,7 @@ const {
     localBridgeAuthorizationCode,
     mode,
     appearance,
+    locale,
     dragActive,
     dragDropReady,
     busy,
@@ -871,6 +882,8 @@ const {
     setLocalBridgeAuthorizationCode,
     setMode,
     setAppearance,
+    setLocale,
+    t,
     setError,
     setToast,
 

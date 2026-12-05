@@ -7,10 +7,7 @@ import {
   RiShieldCheckLine,
   RiTerminalBoxLine
 } from "@remixicon/react";
-import { Button } from "@/ui/controls";
-import { Select, SelectItem } from "@/ui/controls";
-import { Textarea } from "@/ui/controls";
-import { cx } from "@/ui/controls";
+import { Button, Select, SelectItem, Textarea, cx } from "@/ui/controls";
 import { useAppContext } from "../context/AppContext";
 import { invokeCommand } from "../tauri";
 import { RemoteFileToolbar } from "./RemoteFileToolbar";
@@ -241,7 +238,10 @@ export function RemoteWorkspaceView() {
       <header className="flex flex-wrap items-center justify-between gap-3 border-b border-separator-border px-5 py-3.5">
         <div className="flex min-w-0 items-center gap-3">
           <div className="min-w-0">
-            <h1 className="text-title-3-semibold text-text-primary">远程工作区</h1>
+            <div className="flex items-center gap-2">
+              <h1 className="text-title-3-semibold text-text-primary">远程工作区</h1>
+              <span className="nd-chip" data-color="primary">实验 · 局域网 TCP</span>
+            </div>
             <p className="truncate text-caption-1-medium text-text-tertiary">
               {selectedPeer ? `${displayName(selectedPeer.id, selectedPeer.name, trustedDevices)} · ${selectedPeer.platform}${rootLabel ? ` · ${rootLabel}` : ""}` : "选择一台已配对的在线设备"}
             </p>
@@ -299,14 +299,14 @@ export function RemoteWorkspaceView() {
               </SelectItem>
             ))}
           </Select>
-          <div className="inline-flex rounded-xl bg-background-secondary-default p-1" role="group" aria-label="工作区视图">
+          <div className="inline-flex rounded-xl border border-border-button-default bg-background-tertiary-default p-1" role="group" aria-label="工作区视图">
             <button
               type="button"
               aria-pressed={tab === "files"}
               onClick={() => setTab("files")}
               className={cx(
-                "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-caption-1-semibold transition-colors",
-                tab === "files" ? "bg-background-primary-default text-text-primary shadow-xs" : "text-text-tertiary hover:text-text-primary"
+                "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-caption-1-semibold transition-colors",
+                tab === "files" ? "bg-background-secondary-default text-text-primary shadow-xs" : "text-text-tertiary hover:text-text-primary"
               )}
             >
               <RiFolderLine className="size-4" aria-hidden />文件
@@ -316,8 +316,8 @@ export function RemoteWorkspaceView() {
               aria-pressed={tab === "terminal"}
               onClick={() => setTab("terminal")}
               className={cx(
-                "inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-caption-1-semibold transition-colors",
-                tab === "terminal" ? "bg-background-primary-default text-text-primary shadow-xs" : "text-text-tertiary hover:text-text-primary"
+                "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-caption-1-semibold transition-colors",
+                tab === "terminal" ? "bg-background-secondary-default text-text-primary shadow-xs" : "text-text-tertiary hover:text-text-primary"
               )}
             >
               <RiTerminalBoxLine className="size-4" aria-hidden />终端

@@ -1,19 +1,20 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import {
-  RiAddLine, RiArchiveStackLine, RiArrowRightUpLine, RiArrowUpLine, RiFile3Line,
-  RiFolderOpenLine, RiLink, RiMacbookLine, RiUploadCloud2Line
+  RiAddLine, RiArchiveStackLine, RiArrowUpLine, RiFile3Line,
+  RiFolderOpenLine, RiLink, RiMacbookLine, RiSpeedUpLine, RiText, RiUploadCloud2Line
 } from "@remixicon/react";
-import { Button, CloseButton, Input, Select, SelectItem, TextareaBase } from "@/ui/controls";
+import { Button, CloseButton, Input, Select, SelectItem, TextareaBase, cx } from "@/ui/controls";
 import { useAppContext } from "../context/AppContext";
 import { formatBytes } from "../transferProgress";
 import { lastPathSegment } from "../context/helpers";
+import { TransferTimeline } from "./TransferTimeline";
 
 export function HomeView() {
   const {
     nearbyDevices, trustedDevices, selectedDevice, selectedPaths, manualPaths,
     connectionCode, connectionCodeOpen, setConnectionCodeOpen, setConnectionCode,
     setSelectedDeviceId, pickFiles, pickFolders, removePath, clearQueue, plan,
-    scanStatus, dragActive, busy, sendCurrentTransfer, mode, setMode
+    scanStatus, dragActive, busy, sendCurrentTransfer, mode, setMode, snapshot
   } = useAppContext();
   const [text, setText] = useState("");
   const [showText, setShowText] = useState(false);
@@ -47,11 +48,18 @@ export function HomeView() {
   const targetLabel = byCode
     ? (hasTarget ? "发送到连接码" : "填写对方连接码")
     : (targetName ? `发送给 ${targetName}` : "选择接收设备");
+  const limitKbps = snapshot?.send_limit_kbps ?? 0;
 
-  function changeTargetMode(mode: "device" | "code") {
-    setConnectionCodeOpen(mode === "code");
-    if (mode === "code") setSelectedDeviceId(null);
+  function changeTargetMode(nextMode: "device" | "code") {
+    setConnectionCodeOpen(nextMode === "code");
+    if (nextMode === "code") setSelectedDeviceId(null);
     else setConnectionCode("");
+  }
+
+  function selectDeviceCard(deviceId: string) {
+    setConnectionCodeOpen(false);
+    setConnectionCode("");
+    setSelectedDeviceId(deviceId);
   }
 
   async function send(event: FormEvent) {
@@ -71,22 +79,28 @@ export function HomeView() {
 
   return (
     <form className="nd-home" onSubmit={(event) => void send(event)}>
-      <div className={`nd-stage${dragActive ? " is-drop-hint" : ""}`}>
-        <div className="nd-stage-rings" aria-hidden="true"><i /><i /><i /></div>
-        <div className="nd-stage-top">
-          <span><RiArrowRightUpLine aria-hidden /> 发送文件</span>
-          <button type="button" onClick={() => setMode("devices")}>
-            <RiMacbookLine aria-hidden /> {nearbyDevices.length} 台在线
+      <section className="nd-stage" aria-label="文件投递区">
+        <div className="nd-stage-head">
+          <h2>{byCode ? "连接码直发" : targetName ? `发送至 ${targetName}` : "发送文件"}</h2>
+          <button type="button" className="nd-stage-peer" onClick={() => setMode("devices")}>
+            <span className="nd-status-dot" data-state={nearbyDevices.length > 0 ? "active" : "idle"} aria-hidden />
+            <span className="nd-mono-num">{nearbyDevices.length} 台设备在线</span>
           </button>
         </div>
-        <div className="nd-stage-content">
+
+        <div className={cx("nd-drop-well", dragActive && "is-drop-hint")}>
           {selectedPaths.length === 0 && !manualPaths.trim() ? (
             <>
-              <div className="nd-stage-glyph"><RiUploadCloud2Line aria-hidden /></div>
-              <h1>{dragActive ? "松开以添加文件" : "拖放文件或文件夹"}</h1>
+              <div className="nd-drop-icon" aria-hidden="true"><RiUploadCloud2Line /></div>
+              <h1>{dragActive ? "松开以添加文件" : "拖放文件或文件夹到此处"}</h1>
+              <p className="nd-drop-hint">支持整目录直传，或按 ⌘V 直接粘贴文本片段</p>
               <div className="nd-stage-actions">
-                <Button variant="primary" leadingIcon={RiAddLine} onClick={() => void pickFiles()} disabled={preparing}>选择文件</Button>
-                <Button variant="secondary" leadingIcon={RiFolderOpenLine} onClick={() => void pickFolders()} disabled={preparing}>选择文件夹</Button>
+                <Button variant="primary" leadingIcon={RiAddLine} onClick={() => void pickFiles()} disabled={preparing}>
+                  选择文件
+                </Button>
+                <Button variant="secondary" leadingIcon={RiFolderOpenLine} onClick={() => void pickFolders()} disabled={preparing}>
+                  选择文件夹
+                </Button>
               </div>
             </>
           ) : (
@@ -101,7 +115,7 @@ export function HomeView() {
                       : `${selectedPaths.length} 个路径`}
                   </p>
                 </div>
-                <Button size="xs" onClick={clearQueue} disabled={preparing}>清空</Button>
+                <Button size="xs" variant="secondary" onClick={clearQueue} disabled={preparing}>清空</Button>
               </div>
               <ul aria-label="待发送文件">
                 {selectedPaths.map((path) => (
@@ -114,54 +128,167 @@ export function HomeView() {
               </ul>
               <div className="nd-stage-actions">
                 <Button leadingIcon={RiAddLine} size="small" onClick={() => void pickFiles()} disabled={preparing}>添加文件</Button>
-                <Button leadingIcon={RiFolderOpenLine} size="small" onClick={() => void pickFolders()} disabled={preparing}>添加文件夹</Button>
+                <Button leadingIcon={RiFolderOpenLine} size="small" variant="secondary" onClick={() => void pickFolders()} disabled={preparing}>添加文件夹</Button>
               </div>
             </div>
           )}
         </div>
-      </div>
+      </section>
 
-      <div className="nd-send-dock">
-        <div className="nd-dock-tools">
-          <div className="nd-target-tabs" role="group" aria-label="接收目标类型">
-            <button type="button" aria-pressed={!byCode} onClick={() => changeTargetMode("device")}><RiMacbookLine aria-hidden /> 附近设备</button>
-            <button type="button" aria-pressed={byCode} onClick={() => changeTargetMode("code")}><RiLink aria-hidden /> 对方连接码</button>
-          </div>
-          <div className="nd-dock-extras">
-            <Button variant="ghost" size="small" aria-expanded={showText} aria-controls={textId}
-              onClick={() => setShowText((open) => !open)}>{text.trim() ? "编辑文本" : "发送文本"}</Button>
-            <Button variant="ghost" size="small" leadingIcon={RiArchiveStackLine} aria-expanded={showBundle} aria-controls={bundleId}
-              onClick={() => setShowBundle((open) => !open)}>资料包</Button>
-          </div>
+      <section className="nd-device-section" aria-label="目标设备直发轨道">
+        <div className="nd-device-head">
+          <strong>直发目标</strong>
+          <span>{readyDevices.length} 台可信在线</span>
         </div>
-        {showText && (
-          <TextareaBase id={textId} aria-label="发送文本消息" placeholder="输入要发送的文本" className="nd-message" rows={2}
-            value={text} onChange={(event) => setText(event.currentTarget.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
-                event.preventDefault();
-                void send(event);
-              }
-            }} />
-        )}
-        {showBundle && <BundleComposer id={bundleId} disabled={preparing || submitting} />}
-        <div className="nd-send-row">
-          {byCode ? (
-            <Input aria-label="对方连接码" leadingIcon={RiLink} placeholder="粘贴对方的收件码或 IP:端口"
-              dir="ltr" value={connectionCode} onChange={setConnectionCode} className="flex-1" />
-          ) : readyDevices.length > 0 || selectedDevice ? (
-            <Select aria-label="选择接收设备" className="min-w-0 flex-1" placeholder="选择接收设备" selectedKey={selectedDevice?.id ?? null}
-              onSelectionChange={setSelectedDeviceId}>
-              {readyDevices.map((device) => <SelectItem key={device.id} id={device.id}>{trusted.get(device.id)?.alias || device.name}</SelectItem>)}
-              {selectedDevice && !readyDevices.some((device) => device.id === selectedDevice.id) && (
-                <SelectItem id={selectedDevice.id}>{targetName} · 上次地址</SelectItem>
-              )}
-            </Select>
-          ) : (
-            <button type="button" className="nd-target-empty" onClick={() => setMode("devices")}>寻找设备或配对 <RiArrowRightUpLine aria-hidden /></button>
+
+        <div className="nd-device-track tauri-no-drag" role="group" aria-label="可直发设备">
+          {readyDevices.map((device) => {
+            const name = trusted.get(device.id)?.alias || device.name;
+            const selected = !byCode && selectedDevice?.id === device.id;
+            return (
+              <button
+                type="button"
+                key={device.id}
+                data-device-drop-id={device.id}
+                aria-pressed={selected}
+                title={`拖到这里，松手即发给 ${name}`}
+                className={cx("nd-device-card", dragActive && "is-drop-hint")}
+                onClick={() => selectDeviceCard(device.id)}
+              >
+                <span className="nd-status-dot" data-state="active" aria-hidden />
+                <span>{name}</span>
+                <small>{device.platform}</small>
+              </button>
+            );
+          })}
+
+          {selectedDevice && !readyDevices.some((device) => device.id === selectedDevice.id) && (
+            <button
+              type="button"
+              aria-pressed={!byCode}
+              className="nd-device-card"
+              onClick={() => selectDeviceCard(selectedDevice.id)}
+            >
+              <span className="nd-status-dot" data-state="idle" aria-hidden />
+              <span>{targetName}</span>
+              <small>上次地址</small>
+            </button>
           )}
-          <Button className="nd-send-action" type="submit" leadingIcon={RiArrowUpLine} variant="primary" disabled={!canSend}
-            title={targetLabel}>{busy === "send" ? "加入队列" : hasTarget && targetName && !byCode ? targetLabel : "发送"}</Button>
+
+          {readyDevices.length === 0 && !selectedDevice && (
+            <button type="button" className="nd-device-card" onClick={() => setMode("devices")}>
+              <RiMacbookLine aria-hidden />
+              <span>{nearbyDevices.length > 0 ? `配对附近 ${nearbyDevices.length} 台设备` : "寻找或配对设备"}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            aria-pressed={byCode}
+            className="nd-device-card"
+            onClick={() => changeTargetMode("code")}
+          >
+            <RiLink aria-hidden />
+            <span>对方连接码</span>
+          </button>
+        </div>
+      </section>
+
+      <TransferTimeline />
+
+      {(byCode || showText || showBundle) && (
+        <div className="nd-dock-tray">
+          {byCode && (
+            <Input
+              aria-label="对方连接码"
+              leadingIcon={RiLink}
+              placeholder="粘贴对方的收件码或 IP:端口"
+              dir="ltr"
+              value={connectionCode}
+              onChange={setConnectionCode}
+            />
+          )}
+          {showText && (
+            <TextareaBase
+              id={textId}
+              aria-label="发送文本消息"
+              placeholder="输入要发送的文本（⌘↩ 发送）"
+              className="nd-message"
+              rows={2}
+              value={text}
+              onChange={(event) => setText(event.currentTarget.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
+                  event.preventDefault();
+                  void send(event);
+                }
+              }}
+            />
+          )}
+          {showBundle && <BundleComposer id={bundleId} disabled={preparing || submitting} />}
+        </div>
+      )}
+
+      <div className="nd-bottom-bar">
+        <div className="nd-bottom-left">
+          <div className="nd-target-switch" role="group" aria-label="目标模式">
+            <button type="button" aria-pressed={!byCode} onClick={() => changeTargetMode("device")}>
+              <RiMacbookLine aria-hidden /> 附近设备
+            </button>
+            <button type="button" aria-pressed={byCode} onClick={() => changeTargetMode("code")}>
+              <RiLink aria-hidden /> 连接码
+            </button>
+          </div>
+          <Button
+            variant={showText || text.trim() ? "primary" : "secondary"}
+            size="small"
+            leadingIcon={RiText}
+            aria-expanded={showText}
+            aria-controls={textId}
+            onClick={() => setShowText((open) => !open)}
+          >
+            {text.trim() ? "编辑文本" : "发送文本"}
+          </Button>
+          <Button
+            variant={showBundle ? "primary" : "secondary"}
+            size="small"
+            leadingIcon={RiArchiveStackLine}
+            aria-expanded={showBundle}
+            aria-controls={bundleId}
+            onClick={() => setShowBundle((open) => !open)}
+          >
+            资料包
+          </Button>
+          <Button
+            variant="secondary"
+            size="small"
+            leadingIcon={RiSpeedUpLine}
+            onClick={() => setMode("settings")}
+          >
+            <span className="nd-mono-num">{limitKbps > 0 ? `${limitKbps} KB/s` : "不限速"}</span>
+          </Button>
+        </div>
+
+        <div className="nd-bottom-right">
+          {selectedPaths.length > 0 || manualPaths.trim() ? (
+            <Button variant="secondary" size="small" onClick={clearQueue} disabled={preparing}>
+              清空
+            </Button>
+          ) : (
+            <Button variant="secondary" size="small" onClick={() => setMode("devices")}>
+              设备
+            </Button>
+          )}
+          <Button
+            className="nd-send-action"
+            type="submit"
+            leadingIcon={RiArrowUpLine}
+            variant="primary"
+            disabled={!canSend}
+            title={targetLabel}
+          >
+            {busy === "send" ? "加入队列" : hasTarget && targetName && !byCode ? targetLabel : "发送"}
+          </Button>
         </div>
       </div>
     </form>
@@ -182,7 +309,7 @@ function BundleComposer({ id, disabled }: { id: string; disabled: boolean }) {
       <Select aria-label="资料包类型" size="small" selectedKey={manualBundleType} onSelectionChange={setManualBundleType}>
         {BUNDLE_TYPES.map((type) => <SelectItem key={type} id={type}>{type}</SelectItem>)}
       </Select>
-      <Button variant="ghost" size="small" title={manualBundleSourcePath} onClick={() => void chooseManualBundleSourceDir()}>
+      <Button variant="secondary" size="small" title={manualBundleSourcePath} onClick={() => void chooseManualBundleSourceDir()}>
         {manualBundleSourcePath ? lastPathSegment(manualBundleSourcePath) : "选择来源目录"}
       </Button>
       <Button variant="primary" size="small" disabled={disabled || !manualBundleSourcePath} onClick={() => void createManualBundleForSend()}>

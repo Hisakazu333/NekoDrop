@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 const helpersSource = readFileSync(new URL("../src/context/helpers.ts", import.meta.url), "utf8");
 const contextSource = readFileSync(new URL("../src/context/AppContext.tsx", import.meta.url), "utf8");
-const sidebarSource = readFileSync(new URL("../src/components/Rail.tsx", import.meta.url), "utf8");
+const sidebarSource = readFileSync(new URL("../src/components/HomeView.tsx", import.meta.url), "utf8");
 const dragDropSource = readFileSync(new URL("../src/dragDrop.ts", import.meta.url), "utf8");
 const receiveRust = readFileSync(new URL("../src-tauri/src/commands/receive_storage.rs", import.meta.url), "utf8");
 const sendDomain = readFileSync(new URL("../src/context/send.ts", import.meta.url), "utf8");

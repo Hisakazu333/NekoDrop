@@ -54,6 +54,7 @@ export interface AppContextType {
   localBridgeAuthorizationCode: string;
   mode: ComposerMode;
   appearance: AppearanceMode;
+  locale: import("../i18n").Locale;
   dragActive: boolean;
   dragDropReady: boolean;
   busy: BusyMode | null;
@@ -74,6 +75,8 @@ export interface AppContextType {
   setLocalBridgeAuthorizationCode: (val: string) => void;
   setMode: (mode: ComposerMode) => void;
   setAppearance: (updater: AppearanceMode | ((curr: AppearanceMode) => AppearanceMode)) => void;
+  setLocale: (next: import("../i18n").Locale) => void;
+  t: (text: string, vars?: Record<string, string | number>) => string;
   setError: (val: string | null) => void;
   setToast: (val: string | null) => void;
 

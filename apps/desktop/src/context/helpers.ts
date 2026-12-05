@@ -93,7 +93,13 @@ export function resetTransferMetrics(current: TransferMetrics): TransferMetrics 
 
 export function readInitialAppearance(): AppearanceMode {
   if (typeof window === "undefined") return "light";
-  try { return window.localStorage.getItem(APPEARANCE_STORAGE_KEY) === "light" ? "light" : "dark"; } catch { return "dark"; }
+  try {
+    const saved = window.localStorage.getItem(APPEARANCE_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } catch {
+    return "light";
+  }
 }
 
 export function errorMessage(error: unknown): string {
