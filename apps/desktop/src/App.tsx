@@ -93,6 +93,7 @@ function AppContent() {
       <StudioHeader
         sidebarOpen={sidebarOpen}
         panelOpen={panelOpen}
+        showPanelToggle={!remoteWorkspace}
         inboxCount={inboxCount}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
         onTogglePanel={() => setPanelOpen((v) => !v)}
@@ -122,7 +123,7 @@ function AppContent() {
         )}
       </div>
 
-      {!panelOpen && (
+      {!panelOpen && !remoteWorkspace && (
         <div className="fixed bottom-5 end-5 z-30">
           <div className="relative">
             <IconButton

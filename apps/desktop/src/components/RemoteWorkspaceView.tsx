@@ -1,22 +1,22 @@
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  RiArrowUpSLine,
   RiErrorWarningLine,
   RiFileTextLine,
   RiFolderLine,
-  RiRefreshLine,
   RiSave3Line,
   RiShieldCheckLine,
   RiTerminalBoxLine
 } from "@remixicon/react";
 import { Button } from "@/components/base/buttons/button";
-import { IconButton } from "@/components/base/buttons/icon-button";
 import { Select, SelectItem } from "@/components/base/select/select";
 import { Textarea } from "@/components/base/textarea/textarea";
 import { cx } from "@/utils/cx";
 import { useAppContext } from "../context/AppContext";
 import { invokeCommand } from "../tauri";
+import { RemoteFileToolbar } from "./RemoteFileToolbar";
+import { RemoteWorkspaceRootPicker } from "./RemoteWorkspaceRootPicker";
 import { RemoteTerminalPanel } from "./RemoteTerminalPanel";
+import { displayName, entryContainsFile, formatSize, parentPath } from "./remoteWorkspaceUtils";
 
 type WorkspaceTab = "files" | "terminal";
 
@@ -24,6 +24,7 @@ interface RemoteFileEntry {
   name: string;
   path: string;
   is_directory: boolean;
+  is_symlink: boolean;
   size: number;
   modified_at_ms: number | null;
 }
@@ -31,28 +32,19 @@ interface RemoteFileEntry {
 interface RemoteDirectory {
   path: string;
   entries: RemoteFileEntry[];
+  truncated: boolean;
+}
+
+interface RemoteWorkspaceInfo {
+  root_label: string;
+  root_path: string;
+  current_path: string;
 }
 
 interface RemoteTextFile {
   path: string;
   content: string;
   size: number;
-}
-
-function parentPath(path: string) {
-  const parts = path.replace(/\\/g, "/").split("/").filter(Boolean);
-  parts.pop();
-  return parts.length ? parts.join("/") : ".";
-}
-
-function formatSize(bytes: number) {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function displayName(deviceId: string, name: string, trustedDevices: ReturnType<typeof useAppContext>["trustedDevices"]) {
-  return trustedDevices.find((device) => device.device_id === deviceId)?.alias || name;
 }
 
 export function RemoteWorkspaceView() {
@@ -72,15 +64,36 @@ export function RemoteWorkspaceView() {
   const [tab, setTab] = useState<WorkspaceTab>("files");
   const [directory, setDirectory] = useState<RemoteDirectory | null>(null);
   const [directoryPath, setDirectoryPath] = useState(".");
+  const [rootLabel, setRootLabel] = useState("");
+  const [rootPath, setRootPath] = useState("");
+  const [selectedEntry, setSelectedEntry] = useState<RemoteFileEntry | null>(null);
   const [selectedFile, setSelectedFile] = useState<RemoteTextFile | null>(null);
   const [draft, setDraft] = useState("");
   const [directoryLoading, setDirectoryLoading] = useState(false);
   const [fileLoading, setFileLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const directoryRequestRef = useRef(0);
+  const fileRequestRef = useRef(0);
+  const selectedFileRef = useRef<RemoteTextFile | null>(null);
+  const draftRef = useRef("");
+  const directoryPathRef = useRef(".");
+  selectedFileRef.current = selectedFile;
+  draftRef.current = draft;
+  directoryPathRef.current = directoryPath;
 
   const loadDirectory = useCallback(async (path: string) => {
     if (!selectedPeerId) return;
+    const currentFile = selectedFileRef.current;
+    if (
+      path !== directoryPathRef.current &&
+      currentFile &&
+      draftRef.current !== currentFile.content &&
+      !window.confirm("文件尚未保存，确定放弃修改并离开吗？")
+    ) {
+      return;
+    }
+    const requestId = ++directoryRequestRef.current;
     setDirectoryLoading(true);
     setError(null);
     try {
@@ -88,64 +101,130 @@ export function RemoteWorkspaceView() {
         deviceId: selectedPeerId,
         path
       });
+      if (requestId !== directoryRequestRef.current) return;
       setDirectory(result);
+      const preserveEditor = result.path === directoryPathRef.current;
       setDirectoryPath(result.path);
-      setSelectedFile(null);
-      setDraft("");
+      setSelectedEntry(null);
+      if (!preserveEditor) {
+        setSelectedFile(null);
+        setDraft("");
+      }
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (requestId === directoryRequestRef.current) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
     } finally {
-      setDirectoryLoading(false);
+      if (requestId === directoryRequestRef.current) setDirectoryLoading(false);
     }
   }, [selectedPeerId]);
 
   useEffect(() => {
+    directoryRequestRef.current++;
+    fileRequestRef.current++;
+    directoryPathRef.current = ".";
+    selectedFileRef.current = null;
+    draftRef.current = "";
+    setDirectoryLoading(false);
+    setFileLoading(false);
+    setSaving(false);
     if (!selectedPeerId) {
       setDirectory(null);
+      setRootLabel("");
+      setRootPath("");
+      setDirectoryLoading(false);
+      setSelectedEntry(null);
       setSelectedFile(null);
+      setDraft("");
       return;
     }
-    void loadDirectory(".");
+    let active = true;
+    setDirectory(null);
+    setSelectedEntry(null);
+    setSelectedFile(null);
+    setDraft("");
+    setError(null);
+    setDirectoryLoading(true);
+    void invokeCommand<RemoteWorkspaceInfo>("remote_access_get_workspace", {
+      deviceId: selectedPeerId
+    }).then((workspace) => {
+      if (!active) return;
+      setRootLabel(workspace.root_label);
+      setRootPath(workspace.root_path);
+      void loadDirectory(workspace.current_path);
+    }).catch((cause) => {
+      if (active) {
+        setDirectoryLoading(false);
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [loadDirectory, selectedPeerId]);
 
   const openEntry = async (entry: RemoteFileEntry) => {
     if (!selectedPeer) return;
     if (entry.is_directory) {
+      setSelectedEntry(entry);
       await loadDirectory(entry.path);
       return;
     }
+    const currentFile = selectedFileRef.current;
+    if (currentFile?.path === entry.path) return;
+    if (
+      currentFile &&
+      draftRef.current !== currentFile.content &&
+      !window.confirm("文件尚未保存，确定放弃修改并切换吗？")
+    ) {
+      return;
+    }
+    setSelectedEntry(entry);
+    const requestId = ++fileRequestRef.current;
     setFileLoading(true);
+    setSelectedFile(null);
+    setDraft("");
     setError(null);
     try {
       const result = await invokeCommand<RemoteTextFile>("remote_access_read_file", {
         deviceId: selectedPeer.id,
         path: entry.path
       });
+      if (requestId !== fileRequestRef.current) return;
       setSelectedFile(result);
       setDraft(result.content);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (requestId === fileRequestRef.current) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
     } finally {
-      setFileLoading(false);
+      if (requestId === fileRequestRef.current) setFileLoading(false);
     }
   };
 
   const saveFile = async () => {
     if (!selectedPeer || !selectedFile) return;
+    const requestId = ++fileRequestRef.current;
     setSaving(true);
     setError(null);
     try {
-      const saved = await invokeCommand<RemoteTextFile>("remote_access_write_file", {
+      await invokeCommand<void>("remote_access_write_file", {
         deviceId: selectedPeer.id,
         path: selectedFile.path,
         content: draft
       });
-      setSelectedFile(saved);
-      setDraft(saved.content);
+      if (requestId !== fileRequestRef.current) return;
+      setSelectedFile({
+        ...selectedFile,
+        content: draft,
+        size: new TextEncoder().encode(draft).byteLength
+      });
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : String(cause));
+      if (requestId === fileRequestRef.current) {
+        setError(cause instanceof Error ? cause.message : String(cause));
+      }
     } finally {
-      setSaving(false);
+      if (requestId === fileRequestRef.current) setSaving(false);
     }
   };
 
@@ -164,14 +243,40 @@ export function RemoteWorkspaceView() {
           <div className="min-w-0">
             <h1 className="text-title-3-semibold text-text-primary">远程工作区</h1>
             <p className="truncate text-caption-1-medium text-text-tertiary">
-              {selectedPeer ? `${displayName(selectedPeer.id, selectedPeer.name, trustedDevices)} · ${selectedPeer.platform}` : "选择一台已配对的在线设备"}
+              {selectedPeer ? `${displayName(selectedPeer.id, selectedPeer.name, trustedDevices)} · ${selectedPeer.platform}${rootLabel ? ` · ${rootLabel}` : ""}` : "选择一台已配对的在线设备"}
             </p>
           </div>
           {selectedPeer && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-background-secondary-default px-2 py-1 text-caption-1-medium text-text-secondary">
               <RiShieldCheckLine className="size-3.5 text-status-lime-text" aria-hidden />
-              已认证加密
+              可信设备
             </span>
+          )}
+          {selectedPeer && (
+            <RemoteWorkspaceRootPicker
+              deviceId={selectedPeer.id}
+              rootPath={rootPath}
+              onBeforeChange={() => {
+                const file = selectedFileRef.current;
+                return !file || draftRef.current === file.content ||
+                  window.confirm("文件尚未保存，确定切换工作目录吗？");
+              }}
+              onError={setError}
+              onChanged={(workspace) => {
+                directoryRequestRef.current++;
+                fileRequestRef.current++;
+                directoryPathRef.current = workspace.current_path;
+                selectedFileRef.current = null;
+                draftRef.current = "";
+                setRootLabel(workspace.root_label);
+                setRootPath(workspace.root_path);
+                setDirectoryPath(workspace.current_path);
+                setSelectedEntry(null);
+                setSelectedFile(null);
+                setDraft("");
+                void loadDirectory(workspace.current_path);
+              }}
+            />
           )}
         </div>
         <div className="flex items-center gap-3">
@@ -184,6 +289,7 @@ export function RemoteWorkspaceView() {
               const next = String(key);
               setSelectedDeviceId(next);
               setDirectoryPath(".");
+              setError(null);
             }}
             isDisabled={trustedPeers.length === 0}
           >
@@ -239,7 +345,7 @@ export function RemoteWorkspaceView() {
                 ? offlineTrustedCount > 0
                   ? `${offlineTrustedCount} 台已配对设备当前离线。请在目标电脑打开 NekoDrop。`
                   : "先在设备页完成配对，再从工作区连接。"
-                : "选择目标设备后即可浏览远端目录或打开本机 shell。"}
+                : "选择目标设备后即可浏览目录或启动目标系统 shell。"}
             </p>
             <Button variant="secondary" size="small" className="mt-4" onClick={() => setMode("devices")}>
               管理设备
@@ -248,27 +354,38 @@ export function RemoteWorkspaceView() {
         </div>
       ) : tab === "files" ? (
         <div className="flex min-h-0 flex-1 flex-col">
-          <div className="flex min-h-12 flex-wrap items-center gap-2 border-b border-separator-border px-4 py-2">
-            <IconButton
-              aria-label="上级目录"
-              title="上级目录"
-              icon={RiArrowUpSLine}
-              size="small"
-              disabled={directoryPath === "." || directoryLoading}
-              onClick={() => void loadDirectory(parentPath(directoryPath))}
-            />
-            <div className="min-w-0 flex-1 truncate rounded-lg bg-background-secondary-default px-3 py-1.5 font-mono text-caption-1-medium text-text-secondary" dir="ltr">
-              {directoryPath}
-            </div>
-            <IconButton
-              aria-label="刷新目录"
-              title="刷新目录"
-              icon={RiRefreshLine}
-              size="small"
-              disabled={directoryLoading}
-              onClick={() => void loadDirectory(directoryPath)}
-            />
-          </div>
+          <RemoteFileToolbar
+            deviceId={selectedPeer.id}
+            directoryPath={directoryPath}
+            selectedEntry={selectedEntry}
+            disabled={directoryLoading || fileLoading || saving}
+            onNavigateUp={() => void loadDirectory(parentPath(directoryPath))}
+            onRefresh={() => void loadDirectory(directoryPath)}
+            onBeforeMutate={(action, entry) => {
+              const file = selectedFileRef.current;
+              const dirtyFileWillBeChanged = Boolean(
+                file &&
+                action !== "create" &&
+                entryContainsFile(entry, file.path) &&
+                draftRef.current !== file.content
+              );
+              return !dirtyFileWillBeChanged || window.confirm("文件尚未保存，确定继续吗？");
+            }}
+            onChanged={(action) => {
+              if (
+                action !== "create" &&
+                entryContainsFile(selectedEntry, selectedFile?.path ?? null)
+              ) {
+                fileRequestRef.current++;
+                selectedFileRef.current = null;
+                draftRef.current = "";
+                setSelectedFile(null);
+                setDraft("");
+              }
+              return loadDirectory(directoryPath);
+            }}
+            onError={setError}
+          />
           <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(240px,0.8fr)_minmax(0,1.2fr)]">
             <div className="flex min-h-0 flex-col border-b border-separator-border lg:border-b-0 lg:border-e">
               <div className="grid grid-cols-[minmax(0,1fr)_90px] gap-3 border-b border-separator-border px-4 py-2 text-caption-1-semibold text-text-tertiary">
@@ -283,11 +400,26 @@ export function RemoteWorkspaceView() {
                   <button
                     key={entry.path}
                     type="button"
-                    onClick={() => void openEntry(entry)}
+                    onClick={() => {
+                      if (entry.is_directory) setSelectedEntry(entry);
+                      else void openEntry(entry);
+                    }}
+                    onDoubleClick={() => {
+                      if (entry.is_directory) void openEntry(entry);
+                    }}
+                    onKeyDown={(event) => {
+                      if (entry.is_directory && (event.key === "Enter" || event.key === " ")) {
+                        event.preventDefault();
+                        void openEntry(entry);
+                      }
+                    }}
+                    disabled={entry.is_symlink || directoryLoading || fileLoading}
+                    title={entry.is_symlink ? "符号链接暂不支持浏览" : undefined}
                     className={cx(
                       "grid w-full grid-cols-[minmax(0,1fr)_90px] items-center gap-3 rounded-lg px-2.5 py-2 text-start transition-colors hover:bg-background-secondary-hover",
                       "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
-                      selectedFile?.path === entry.path && "bg-background-secondary-default"
+                      entry.is_symlink && "cursor-not-allowed opacity-50",
+                      selectedEntry?.path === entry.path && "bg-background-secondary-default"
                     )}
                   >
                     <span className="flex min-w-0 items-center gap-2 text-body-2-medium text-text-primary">
@@ -299,6 +431,11 @@ export function RemoteWorkspaceView() {
                     </span>
                   </button>
                 ))}
+                {directory?.truncated && (
+                  <p className="px-3 py-2 text-caption-1-medium text-text-tertiary">
+                    目录内容过多，仅显示前 4000 项
+                  </p>
+                )}
               </div>
             </div>
             <div className="flex min-h-0 flex-col">
@@ -337,7 +474,11 @@ export function RemoteWorkspaceView() {
                 </div>
               ) : (
                 <div className="flex flex-1 items-center justify-center p-5 text-center text-body-2-regular text-text-tertiary">
-                  {directoryLoading ? "" : "文件内容会显示在这里"}
+                  {selectedEntry?.is_directory
+                    ? "双击打开目录。可使用工具栏重命名或删除。"
+                    : directoryLoading
+                      ? ""
+                      : "文件内容会显示在这里"}
                 </div>
               )}
             </div>
@@ -345,6 +486,7 @@ export function RemoteWorkspaceView() {
         </div>
       ) : (
         <RemoteTerminalPanel
+          key={selectedPeer.id}
           deviceId={selectedPeer.id}
           cwd={directoryPath}
           onError={setError}

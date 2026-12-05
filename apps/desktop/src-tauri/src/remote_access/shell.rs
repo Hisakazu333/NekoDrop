@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{self, Receiver, SyncSender, TryRecvError};
@@ -57,22 +57,37 @@ impl ShellManager {
         }
 
         let (mut child, shell_label) = spawn_native_shell(&cwd)?;
-        let stdin = child
-            .stdin
-            .take()
-            .ok_or_else(|| "无法连接终端输入流".to_string())?;
-        let stdout = child
-            .stdout
-            .take()
-            .ok_or_else(|| "无法连接终端输出流".to_string())?;
-        let stderr = child
-            .stderr
-            .take()
-            .ok_or_else(|| "无法连接终端错误流".to_string())?;
+        let Some(stdin) = child.stdin.take() else {
+            let _ = stop_child(&mut child);
+            return Err("无法连接终端输入流".to_string());
+        };
+        let mut stdin = stdin;
+        if let Err(error) = initialize_shell(&mut stdin) {
+            let _ = stop_child(&mut child);
+            return Err(error);
+        }
+        let Some(stdout) = child.stdout.take() else {
+            let _ = stop_child(&mut child);
+            return Err("无法连接终端输出流".to_string());
+        };
+        let Some(stderr) = child.stderr.take() else {
+            let _ = stop_child(&mut child);
+            return Err("无法连接终端错误流".to_string());
+        };
         let (output_sender, output) = mpsc::sync_channel(OUTPUT_QUEUE_CHUNKS);
         let dropped_bytes = Arc::new(AtomicU64::new(0));
-        spawn_output_reader(stdout, TerminalOutputStream::Stdout, output_sender.clone(), dropped_bytes.clone());
-        spawn_output_reader(stderr, TerminalOutputStream::Stderr, output_sender, dropped_bytes.clone());
+        spawn_output_reader(
+            stdout,
+            TerminalOutputStream::Stdout,
+            output_sender.clone(),
+            dropped_bytes.clone(),
+        );
+        spawn_output_reader(
+            stderr,
+            TerminalOutputStream::Stderr,
+            output_sender,
+            dropped_bytes.clone(),
+        );
         let cwd_label = cwd.display().to_string();
         self.sessions.insert(
             id.clone(),
@@ -110,7 +125,12 @@ impl ShellManager {
         }
         let status = session.child.try_wait().map_err(display_io_error)?;
         let dropped = session.dropped_bytes.swap(0, Ordering::Relaxed);
-        Ok((chunks, status.is_some(), status.and_then(|status| status.code()), dropped))
+        Ok((
+            chunks,
+            status.is_some(),
+            status.and_then(|status| status.code()),
+            dropped,
+        ))
     }
 
     pub fn close(&mut self, session_id: &str) -> Result<(), String> {
@@ -148,12 +168,29 @@ fn spawn_native_shell(cwd: &Path) -> Result<(Child, String), String> {
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .env("TERM", "dumb");
-    let shell_label = command
-        .get_program()
-        .to_string_lossy()
-        .into_owned();
-    let child = command.spawn().map_err(|error| format!("启动本机 shell 失败：{error}"))?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        command.process_group(0);
+    }
+    let shell_label = command.get_program().to_string_lossy().into_owned();
+    let child = command
+        .spawn()
+        .map_err(|error| format!("启动本机 shell 失败：{error}"))?;
     Ok((child, shell_label))
+}
+
+#[cfg(windows)]
+fn initialize_shell(stdin: &mut ChildStdin) -> Result<(), String> {
+    stdin
+        .write_all(b"[Console]::InputEncoding = [System.Text.UTF8Encoding]::new(); [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new(); $OutputEncoding = [Console]::OutputEncoding\r\n")
+        .map_err(display_io_error)?;
+    stdin.flush().map_err(display_io_error)
+}
+
+#[cfg(not(windows))]
+fn initialize_shell(_stdin: &mut ChildStdin) -> Result<(), String> {
+    Ok(())
 }
 
 #[cfg(windows)]
@@ -173,10 +210,35 @@ fn native_shell_command() -> Command {
 fn native_shell_command() -> Command {
     let shell = env::var_os("SHELL")
         .filter(|shell| !shell.is_empty())
-        .unwrap_or_else(|| "/bin/sh".into());
+        .map(PathBuf::from)
+        .filter(|shell| shell.is_file())
+        .unwrap_or_else(default_unix_shell);
     let mut command = Command::new(shell);
     command.arg("-i");
     command
+}
+
+#[cfg(target_os = "macos")]
+fn default_unix_shell() -> PathBuf {
+    if Path::new("/bin/zsh").is_file() {
+        PathBuf::from("/bin/zsh")
+    } else {
+        PathBuf::from("/bin/sh")
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn default_unix_shell() -> PathBuf {
+    if Path::new("/bin/bash").is_file() {
+        PathBuf::from("/bin/bash")
+    } else {
+        PathBuf::from("/bin/sh")
+    }
+}
+
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "linux"))))]
+fn default_unix_shell() -> PathBuf {
+    PathBuf::from("/bin/sh")
 }
 
 fn spawn_output_reader<R: Read + Send + 'static>(
@@ -206,13 +268,52 @@ fn spawn_output_reader<R: Read + Send + 'static>(
 
 fn stop_child(child: &mut Child) -> Result<(), String> {
     match child.try_wait().map_err(display_io_error)? {
-        Some(_) => Ok(()),
+        Some(_) => {
+            #[cfg(unix)]
+            let _ = terminate_process_tree(child.id());
+            Ok(())
+        }
         None => {
-            child.kill().map_err(display_io_error)?;
+            if terminate_process_tree(child.id()).is_err() {
+                child.kill().map_err(display_io_error)?;
+            }
             child.wait().map_err(display_io_error)?;
             Ok(())
         }
     }
+}
+
+#[cfg(windows)]
+fn terminate_process_tree(process_id: u32) -> Result<(), String> {
+    let process_id = process_id.to_string();
+    let status = Command::new("taskkill.exe")
+        .args(["/F", "/T", "/PID", process_id.as_str()])
+        .status()
+        .map_err(display_io_error)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("taskkill exited with status {status}"))
+    }
+}
+
+#[cfg(unix)]
+fn terminate_process_tree(process_id: u32) -> Result<(), String> {
+    let process_group = format!("-{process_id}");
+    let status = Command::new("kill")
+        .args(["-KILL", "--", process_group.as_str()])
+        .status()
+        .map_err(display_io_error)?;
+    if status.success() {
+        Ok(())
+    } else {
+        Err(format!("kill exited with status {status}"))
+    }
+}
+
+#[cfg(not(any(unix, windows)))]
+fn terminate_process_tree(_process_id: u32) -> Result<(), String> {
+    Err("process tree termination is not supported on this platform".to_string())
 }
 
 fn validate_session_id(session_id: &str) -> Result<(), String> {

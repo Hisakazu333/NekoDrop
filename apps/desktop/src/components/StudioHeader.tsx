@@ -22,6 +22,7 @@ import { copyTextToClipboard } from "../context/helpers";
 interface Props {
   sidebarOpen: boolean;
   panelOpen: boolean;
+  showPanelToggle: boolean;
   inboxCount: number;
   onToggleSidebar: () => void;
   onTogglePanel: () => void;
@@ -37,6 +38,7 @@ interface Props {
 export function StudioHeader({
   sidebarOpen,
   panelOpen,
+  showPanelToggle,
   inboxCount,
   onToggleSidebar,
   onTogglePanel,
@@ -157,15 +159,17 @@ export function StudioHeader({
           </Button>
         </div>
 
-        <IconButton
-          aria-label="切换控制中心"
-          aria-expanded={panelOpen}
-          icon={RiLayoutRight2Line}
-          onClick={onTogglePanel}
-          size="small"
-          title="切换控制中心"
-          className="rounded-full"
-        />
+        {showPanelToggle && (
+          <IconButton
+            aria-label="切换控制中心"
+            aria-expanded={panelOpen}
+            icon={RiLayoutRight2Line}
+            onClick={onTogglePanel}
+            size="small"
+            title="切换控制中心"
+            className="rounded-full"
+          />
+        )}
       </div>
 
       {/* Connection Code Popover (sole home for receive codes & toggle) */}

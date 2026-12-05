@@ -8,9 +8,9 @@ use nekodrop_network::{
 };
 use nekolink_protocol::{
     default_session_cipher_preference, Capability, DeviceIdentity, MessageKind,
-    SessionEphemeralKeyPair, SessionFrameKind, SessionIdentityBinding,
-    SessionKeyMaterial, SessionReadyPayload, SessionReplayWindow, SessionTrafficCounters,
-    SessionTrafficFrameHeader, SignedSessionIdentityBinding, VerifiedSessionHandshake,
+    SessionEphemeralKeyPair, SessionFrameKind, SessionIdentityBinding, SessionKeyMaterial,
+    SessionReadyPayload, SessionReplayWindow, SessionTrafficCounters, SignedSessionIdentityBinding,
+    VerifiedSessionHandshake,
 };
 
 pub struct AuthenticatedSession {
@@ -33,7 +33,7 @@ impl AuthenticatedSession {
         S: FnMut(SessionIdentityBinding) -> Result<SignedSessionIdentityBinding, String>,
         V: FnMut(&DeviceIdentity, &SignedSessionIdentityBinding) -> Result<(), String>,
     {
-        require_agent_identity(local_identity)?;
+        require_command_identity(local_identity)?;
         let key_pair = SessionEphemeralKeyPair::generate().map_err(protocol_error)?;
         let session_id = new_session_id()?;
         let hello = nekolink_protocol::SessionHelloPayload::default_crypto(
@@ -43,15 +43,26 @@ impl AuthenticatedSession {
         );
         write_session_hello(stream, &hello).map_err(network_error)?;
         let ready = read_verified_session_ready(stream, &hello).map_err(network_error)?;
-        require_agent_identity(&ready.identity)?;
-        let handshake = VerifiedSessionHandshake::from_ready(&hello, &ready).map_err(protocol_error)?;
-        let local_binding = SessionIdentityBinding::for_initiator(&handshake).map_err(protocol_error)?;
-        write_session_identity_binding(stream, &sign_binding(local_binding)?).map_err(network_error)?;
+        require_host_identity(&ready.identity)?;
+        let handshake =
+            VerifiedSessionHandshake::from_ready(&hello, &ready).map_err(protocol_error)?;
+        let local_binding =
+            SessionIdentityBinding::for_initiator(&handshake).map_err(protocol_error)?;
+        write_session_identity_binding(stream, &sign_binding(local_binding)?)
+            .map_err(network_error)?;
         let peer_binding = read_session_identity_binding(stream).map_err(network_error)?;
-        let expected_peer_binding = SessionIdentityBinding::for_responder(&handshake).map_err(protocol_error)?;
-        peer_binding.verify(&expected_peer_binding).map_err(protocol_error)?;
+        let expected_peer_binding =
+            SessionIdentityBinding::for_responder(&handshake).map_err(protocol_error)?;
+        peer_binding
+            .verify(&expected_peer_binding)
+            .map_err(protocol_error)?;
         verify_peer(&ready.identity, &peer_binding)?;
-        let keys = derive_local_keys(&handshake, local_identity, &key_pair, &ready.ephemeral_public_key)?;
+        let keys = derive_local_keys(
+            &handshake,
+            local_identity,
+            &key_pair,
+            &ready.ephemeral_public_key,
+        )?;
         Ok(Self::new(session_id, ready.cipher, keys))
     }
 
@@ -65,9 +76,9 @@ impl AuthenticatedSession {
         S: FnMut(SessionIdentityBinding) -> Result<SignedSessionIdentityBinding, String>,
         V: FnMut(&DeviceIdentity, &SignedSessionIdentityBinding) -> Result<(), String>,
     {
-        require_agent_identity(local_identity)?;
+        require_host_identity(local_identity)?;
         let hello = read_session_hello(stream).map_err(network_error)?;
-        require_agent_identity(&hello.identity)?;
+        require_command_identity(&hello.identity)?;
         let key_pair = SessionEphemeralKeyPair::generate().map_err(protocol_error)?;
         let ready = SessionReadyPayload::for_hello_with_cipher_preference(
             &hello,
@@ -77,15 +88,32 @@ impl AuthenticatedSession {
         )
         .map_err(protocol_error)?;
         write_session_ready(stream, &ready).map_err(network_error)?;
-        let handshake = VerifiedSessionHandshake::from_ready(&hello, &ready).map_err(protocol_error)?;
+        let handshake =
+            VerifiedSessionHandshake::from_ready(&hello, &ready).map_err(protocol_error)?;
         let peer_binding = read_session_identity_binding(stream).map_err(network_error)?;
-        let expected_peer_binding = SessionIdentityBinding::for_initiator(&handshake).map_err(protocol_error)?;
-        peer_binding.verify(&expected_peer_binding).map_err(protocol_error)?;
+        let expected_peer_binding =
+            SessionIdentityBinding::for_initiator(&handshake).map_err(protocol_error)?;
+        peer_binding
+            .verify(&expected_peer_binding)
+            .map_err(protocol_error)?;
         verify_peer(&hello.identity, &peer_binding)?;
-        let local_binding = SessionIdentityBinding::for_responder(&handshake).map_err(protocol_error)?;
-        write_session_identity_binding(stream, &sign_binding(local_binding).map_err(|error| error.to_string())?).map_err(network_error)?;
-        let keys = derive_local_keys(&handshake, local_identity, &key_pair, &hello.ephemeral_public_key)?;
-        Ok((Self::new(hello.session_id, ready.cipher, keys), hello.identity))
+        let local_binding =
+            SessionIdentityBinding::for_responder(&handshake).map_err(protocol_error)?;
+        write_session_identity_binding(
+            stream,
+            &sign_binding(local_binding).map_err(|error| error.to_string())?,
+        )
+        .map_err(network_error)?;
+        let keys = derive_local_keys(
+            &handshake,
+            local_identity,
+            &key_pair,
+            &hello.ephemeral_public_key,
+        )?;
+        Ok((
+            Self::new(hello.session_id, ready.cipher, keys),
+            hello.identity,
+        ))
     }
 
     pub fn write_payload<T: serde::Serialize>(
@@ -117,13 +145,8 @@ impl AuthenticatedSession {
         stream: &mut (impl Read + Write),
         kind: MessageKind,
     ) -> Result<T, String> {
-        read_session_control_payload_kind_once(
-            stream,
-            &self.keys,
-            &mut self.receive_window,
-            kind,
-        )
-        .map_err(network_error)
+        read_session_control_payload_kind_once(stream, &self.keys, &mut self.receive_window, kind)
+            .map_err(network_error)
     }
 
     fn new(session_id: String, cipher: String, keys: SessionKeyMaterial) -> Self {
@@ -154,12 +177,19 @@ fn derive_local_keys(
         .map_err(protocol_error)
 }
 
-fn require_agent_identity(identity: &DeviceIdentity) -> Result<(), String> {
+fn require_command_identity(identity: &DeviceIdentity) -> Result<(), String> {
     identity
         .require_capability(Capability::EncryptedSession)
         .map_err(protocol_error)?;
     identity
         .require_capability(Capability::AgentCommand)
+        .map_err(protocol_error)
+}
+
+fn require_host_identity(identity: &DeviceIdentity) -> Result<(), String> {
+    require_command_identity(identity)?;
+    identity
+        .require_capability(Capability::DesktopAgentHost)
         .map_err(protocol_error)
 }
 

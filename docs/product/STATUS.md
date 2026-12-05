@@ -2,7 +2,7 @@
 
 这份文档记录当前仓库的真实能力。以后 README、路线图和 UI 文案都应该以这里为准，避免把已完成、实验中、待接入混在一起。
 
-更新时间：2026-10-04
+更新时间：2026-12-05
 
 ## 状态定义
 
@@ -55,6 +55,7 @@
 | 发现诊断短提示 | 已接入 | 无设备、未广播、广播异常、发现异常时给出克制的下一步提示；提示会按本机平台聚焦 Windows 专用网络或 macOS 本地网络，并保留备用码作为兜底路径。 |
 | 设备离线过期 | 已接入 | 附近设备不会永久假在线。 |
 | 设备身份 | 已接入 | 每台设备有稳定 device_id、Ed25519 public key 和 fingerprint。 |
+| 远程工作区 | 实验中 | 两端启动 NekoDrop 后，本机在 TCP 45822 提供远程工作区；控制端仅连接已配对的在线设备，并通过签名身份绑定及加密 `AgentCommand` / `AgentResult` 控制帧浏览、编辑、创建、重命名和删除目标端目录中的文件，也可启动目标操作系统的默认 shell。文件面板默认从用户主目录打开，可信设备可切换到目标端其他绝对目录；文件 API 拒绝所选根目录以外路径和符号链接逃逸，文本编辑上限 256 KiB。shell 以目标端当前用户权限执行任意命令。shell 使用 stdin/stdout 管道而非 PTY，不支持 vim、top 等全屏交互程序或终端尺寸调整；当前只走局域网 TCP，不接 iroh 跨网传输。本轮未运行构建或测试。 |
 | 可信配对基础 | 已接入 | 配对请求、配对码、接受、拒绝、忘记设备；发现广播和配对请求会带长期 public key，可信记录会保存 public key + fingerprint，并拒绝二者不匹配的记录；拒绝、超时、配对码不匹配、设备离线和身份缺失会转成短的下一步提示。 |
 | 可信发送校验 | 已接入 | 后端发送到附近设备前会校验 device_id + public key + fingerprint 已在可信设备中，未配对设备不能绕过 UI 直接收文件。 |
 | 可信设备地址刷新 | 已接入 | 自动发现扫到可信设备时，会用 device_id + public key + fingerprint 更新可信记录里的 host、port 和 last_seen；收到可信设备真实来件或主动发送成功后也会刷新 last_seen；可信设备列表按最近活跃优先恢复，并按 device_id 去重。 |
@@ -82,7 +83,7 @@
 | Envelope | 已接入 | 包含 protocol、version、session_id、message_id、kind、capabilities、payload。 |
 | Capability | 已接入 | 文件、配对、加密、Agent、状态同步等能力枚举。 |
 | Device identity model | 已接入 | desktop / phone / tablet / OpenHarmony / NAS / Agent 等设备类型。 |
-| Device hello | 已接入 | 用于设备发现和能力说明；桌面端只声明当前已实现的文件传输、SHA-256、配对和加密 session 能力，不声明未完成的 Agent host。 |
+| Device hello | 已接入 | 用于设备发现和能力说明；桌面端声明文件传输、SHA-256、配对、加密 session 和实验中的 `AgentCommand` / `DesktopAgentHost` 远程工作区能力，不声明 OpenNeko Agent。 |
 | Encrypted session control | 部分接入 | 桌面 TCP 传输主线已经建立 `session.hello` / `session.ready`，基于 X25519 和 HKDF-SHA256 派生会话 key，并让 `file.offer` / `file.accept` / `file.decline` 走 encrypted `session.control`；接收端会校验 session identity 和实际发送方身份一致，offer / decision 控制消息读取路径已接入 replay window。桌面真实发送/接收路径已交换并验签 `session.identity`，签名不匹配会拒绝 session；如果对方已经在可信设备记录里，authenticated session 还会钉到记录里保存的长期 public key。旧明文路径现在标记为 `legacy_plain`，只能手动确认；明文请求只要声明了已配对设备的 device_id 就会拒绝，不会自动接受，也不会刷新可信设备状态。 |
 | Session identity binding 签名模型 | 已接入 | `nekolink-protocol` 已能从 verified handshake 生成 initiator / responder identity binding，并提供稳定 canonical payload hash，把 session_id、设备 ID、fingerprint、session ephemeral key 和 handshake_hash 绑定到签名材料；协议层已有 Ed25519 `SignedSessionIdentityBinding`，桌面 `device_identity.json` schema v2 会持久化本机签名 seed 并迁移旧 schema v1。`session.identity` 会在 `session.ready` 后、encrypted control 前交换，双方验签通过后才继续传输。 |
 | Encrypted file stream | 部分接入 | encrypted session 发送/接收路径已经把文件 payload 切成加密 file frames，frame AAD 绑定 transfer_id、manifest_path、offset 和 plain_size；接收端会按 reader 读取逐帧解密，不再先把单文件 payload 全部解密进内存；旧明文文件流路径仍保留给 plain offer 兼容，但已经从可信设备状态更新和自动接收路径隔离。 |
@@ -99,6 +100,7 @@
 ## 当前不能宣传为已完成
 
 - 自建 Relay 服务器（iroh relay 模式当前依赖 n0 公共中继）
+- 远程 shell PTY、终端尺寸调整、全屏交互程序和 iroh 跨网远程工作区
 - key rotation / OS keychain 级别的长期密钥管理
 - 手机端互传主流程
 - OpenNeko Agent 指令通道

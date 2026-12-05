@@ -7,7 +7,12 @@ pub const MAX_FILE_READ_BYTES: u32 = 256 * 1024;
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RemoteAccessRequest {
     GetWorkspace,
-    ListDirectory { path: String },
+    SelectWorkspaceRoot {
+        root_path: String,
+    },
+    ListDirectory {
+        path: String,
+    },
     ReadFile {
         path: String,
         offset: u64,
@@ -19,13 +24,32 @@ pub enum RemoteAccessRequest {
         truncate: bool,
         bytes: Vec<u8>,
     },
-    CreateDirectory { path: String },
-    Rename { path: String, new_path: String },
-    Delete { path: String, recursive: bool },
-    StartTerminal { session_id: String, cwd: String },
-    TerminalInput { session_id: String, bytes: Vec<u8> },
-    PollTerminal { session_id: String, max_chunks: u16 },
-    CloseTerminal { session_id: String },
+    CreateDirectory {
+        path: String,
+    },
+    Rename {
+        path: String,
+        new_path: String,
+    },
+    Delete {
+        path: String,
+        recursive: bool,
+    },
+    StartTerminal {
+        session_id: String,
+        cwd: String,
+    },
+    TerminalInput {
+        session_id: String,
+        bytes: Vec<u8>,
+    },
+    PollTerminal {
+        session_id: String,
+        max_chunks: u16,
+    },
+    CloseTerminal {
+        session_id: String,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -64,6 +88,7 @@ pub struct TerminalOutputChunk {
 pub enum RemoteAccessResponse {
     WorkspaceOpened {
         root_label: String,
+        root_path: String,
         current_path: String,
     },
     Directory {
@@ -91,5 +116,7 @@ pub enum RemoteAccessResponse {
         exit_code: Option<i32>,
         dropped_bytes: u64,
     },
-    Error { message: String },
+    Error {
+        message: String,
+    },
 }

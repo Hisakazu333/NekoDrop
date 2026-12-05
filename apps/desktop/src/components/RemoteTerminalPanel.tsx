@@ -11,9 +11,10 @@ interface TerminalSession {
 }
 
 interface TerminalPoll {
-  chunks: string[];
+  chunks: Array<{ stream: "stdout" | "stderr"; bytes: number[] }>;
   exited: boolean;
   exit_code: number | null;
+  dropped_bytes: number;
 }
 
 interface RemoteTerminalPanelProps {
@@ -29,6 +30,9 @@ export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPa
   const [starting, setStarting] = useState(false);
   const [sending, setSending] = useState(false);
   const outputRef = useRef<HTMLPreElement>(null);
+  const decodersRef = useRef(new Map<"stdout" | "stderr", TextDecoder>());
+  const lastStreamRef = useRef<"stdout" | "stderr" | null>(null);
+  const droppedBytesRef = useRef(0);
 
   useEffect(() => {
     const element = outputRef.current;
@@ -47,10 +51,33 @@ export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPa
         });
         if (!active) return;
         if (result.chunks.length) {
-          setOutput((current) => `${current}${result.chunks.join("")}`.slice(-60000));
+          let decoded = "";
+          for (const chunk of result.chunks) {
+            let decoder = decodersRef.current.get(chunk.stream);
+            if (!decoder) {
+              decoder = new TextDecoder("utf-8");
+              decodersRef.current.set(chunk.stream, decoder);
+            }
+            const text = decoder.decode(Uint8Array.from(chunk.bytes), { stream: true });
+            if (!text) continue;
+            if (lastStreamRef.current !== chunk.stream) {
+              decoded += `${decoded ? "\n" : ""}[${chunk.stream}]\n`;
+              lastStreamRef.current = chunk.stream;
+            }
+            decoded += text;
+          }
+          if (decoded) setOutput((current) => `${current}${decoded}`.slice(-60000));
+        }
+        if (result.dropped_bytes > droppedBytesRef.current) {
+          const dropped = result.dropped_bytes - droppedBytesRef.current;
+          setOutput((current) => `${current}\n[终端输出丢弃 ${dropped} 字节]\n`);
+          droppedBytesRef.current = result.dropped_bytes;
         }
         if (result.exited) {
-          setOutput((current) => `${current}\n[进程退出，状态码 ${result.exit_code ?? "未知"}]\n`);
+          let remainder = "";
+          for (const decoder of decodersRef.current.values()) remainder += decoder.decode();
+          decodersRef.current.clear();
+          setOutput((current) => `${current}${remainder}\n[进程退出，状态码 ${result.exit_code ?? "未知"}]\n`);
           setSession(null);
           return;
         }
@@ -78,6 +105,9 @@ export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPa
     setStarting(true);
     onError(null);
     setOutput("");
+    decodersRef.current.clear();
+    lastStreamRef.current = null;
+    droppedBytesRef.current = 0;
     try {
       const next = await invokeCommand<TerminalSession>("remote_access_start_terminal", {
         deviceId,

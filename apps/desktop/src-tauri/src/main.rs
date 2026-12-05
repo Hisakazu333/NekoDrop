@@ -60,6 +60,7 @@ pub fn run() {
             commands::get_pending_receive_offer,
             commands::get_pending_pairing_request,
             commands::remote_access_get_workspace,
+            commands::remote_access_set_workspace_root,
             commands::remote_access_list_directory,
             commands::remote_access_read_file,
             commands::remote_access_write_file,

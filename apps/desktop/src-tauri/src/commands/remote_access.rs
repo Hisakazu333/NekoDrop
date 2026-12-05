@@ -4,7 +4,7 @@ use std::time::Duration;
 
 use crate::remote_access::{
     AuthenticatedSession, DirectoryEntryKind, RemoteAccessRequest, RemoteAccessResponse,
-    REMOTE_ACCESS_PORT,
+    TerminalOutputChunk, REMOTE_ACCESS_PORT,
 };
 use serde::Serialize;
 
@@ -32,6 +32,7 @@ pub struct RemoteAccessEntryDto {
 #[derive(Debug, Clone, Serialize)]
 pub struct RemoteAccessWorkspaceDto {
     pub root_label: String,
+    pub root_path: String,
     pub current_path: String,
 }
 
@@ -51,7 +52,7 @@ pub struct RemoteAccessTerminalDto {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct RemoteAccessTerminalOutputDto {
-    pub chunks: Vec<String>,
+    pub chunks: Vec<TerminalOutputChunk>,
     pub exited: bool,
     pub exit_code: Option<i32>,
     pub dropped_bytes: u64,
@@ -65,9 +66,35 @@ pub fn remote_access_get_workspace(
     match request_remote_access(&state, &device_id, RemoteAccessRequest::GetWorkspace)? {
         RemoteAccessResponse::WorkspaceOpened {
             root_label,
+            root_path,
             current_path,
         } => Ok(RemoteAccessWorkspaceDto {
             root_label,
+            root_path,
+            current_path,
+        }),
+        _ => Err("远程设备返回了无效的工作区响应".to_string()),
+    }
+}
+
+#[tauri::command(async)]
+pub fn remote_access_set_workspace_root(
+    state: State<'_, AppState>,
+    device_id: String,
+    root_path: String,
+) -> Result<RemoteAccessWorkspaceDto, String> {
+    match request_remote_access(
+        &state,
+        &device_id,
+        RemoteAccessRequest::SelectWorkspaceRoot { root_path },
+    )? {
+        RemoteAccessResponse::WorkspaceOpened {
+            root_label,
+            root_path,
+            current_path,
+        } => Ok(RemoteAccessWorkspaceDto {
+            root_label,
+            root_path,
             current_path,
         }),
         _ => Err("远程设备返回了无效的工作区响应".to_string()),
@@ -273,10 +300,7 @@ pub fn remote_access_poll_terminal(
             dropped_bytes,
             ..
         } => Ok(RemoteAccessTerminalOutputDto {
-            chunks: chunks
-                .into_iter()
-                .map(|chunk| String::from_utf8_lossy(&chunk.bytes).into_owned())
-                .collect(),
+            chunks,
             exited,
             exit_code,
             dropped_bytes,

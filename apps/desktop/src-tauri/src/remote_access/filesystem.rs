@@ -3,9 +3,7 @@ use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Component, Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use super::types::{
-    DirectoryEntry, DirectoryEntryKind, MAX_FILE_CHUNK_BYTES, MAX_FILE_READ_BYTES,
-};
+use super::types::{DirectoryEntry, DirectoryEntryKind, MAX_FILE_CHUNK_BYTES, MAX_FILE_READ_BYTES};
 
 const MAX_DIRECTORY_ENTRIES: usize = 4_000;
 
@@ -16,6 +14,9 @@ pub struct RemoteFileSystem {
 
 impl RemoteFileSystem {
     pub fn open(root_path: impl AsRef<Path>) -> Result<Self, String> {
+        if !root_path.as_ref().is_absolute() {
+            return Err("工作区根目录必须是绝对路径".to_string());
+        }
         let root = fs::canonicalize(root_path.as_ref())
             .map_err(|error| format!("无法打开远程工作目录：{error}"))?;
         if !root.is_dir() {
@@ -33,6 +34,10 @@ impl RemoteFileSystem {
             .unwrap_or_else(|| self.root.display().to_string())
     }
 
+    pub fn root_path(&self) -> String {
+        self.root.display().to_string()
+    }
+
     pub fn resolve_directory(&self, relative_path: &str) -> Result<PathBuf, String> {
         let path = self.resolve_existing(relative_path)?;
         if path.is_dir() {
@@ -42,7 +47,10 @@ impl RemoteFileSystem {
         }
     }
 
-    pub fn list_directory(&self, relative_path: &str) -> Result<(Vec<DirectoryEntry>, bool), String> {
+    pub fn list_directory(
+        &self,
+        relative_path: &str,
+    ) -> Result<(Vec<DirectoryEntry>, bool), String> {
         let directory = self.resolve_existing(relative_path)?;
         if !directory.is_dir() {
             return Err("目标路径不是文件夹".to_string());
@@ -81,7 +89,11 @@ impl RemoteFileSystem {
                 name,
                 path: path_to_wire(relative),
                 kind,
-                size: if file_type.is_file() { metadata.len() } else { 0 },
+                size: if file_type.is_file() {
+                    metadata.len()
+                } else {
+                    0
+                },
                 modified_unix_ms,
             });
         }
@@ -112,7 +124,8 @@ impl RemoteFileSystem {
         }
         let chunk_size = max_bytes.clamp(1, MAX_FILE_READ_BYTES.min(MAX_FILE_CHUNK_BYTES));
         let mut file = File::open(path).map_err(display_io_error)?;
-        file.seek(SeekFrom::Start(offset)).map_err(display_io_error)?;
+        file.seek(SeekFrom::Start(offset))
+            .map_err(display_io_error)?;
         let mut bytes = vec![0; chunk_size as usize];
         let bytes_read = file.read(&mut bytes).map_err(display_io_error)?;
         bytes.truncate(bytes_read);
@@ -134,14 +147,17 @@ impl RemoteFileSystem {
             return Err("截断写入必须从文件开头开始".to_string());
         }
         let path = self.resolve_new_or_existing(relative_path)?;
-        let current_length = fs::metadata(&path).map(|metadata| metadata.len()).unwrap_or(0);
+        let current_length = fs::metadata(&path)
+            .map(|metadata| metadata.len())
+            .unwrap_or(0);
         if !truncate && offset > current_length {
             return Err("写入位置不能跳过文件现有内容".to_string());
         }
         let mut options = OpenOptions::new();
         options.write(true).create(true).truncate(truncate);
         let mut file = options.open(path).map_err(display_io_error)?;
-        file.seek(SeekFrom::Start(offset)).map_err(display_io_error)?;
+        file.seek(SeekFrom::Start(offset))
+            .map_err(display_io_error)?;
         file.write_all(bytes).map_err(display_io_error)
     }
 
@@ -255,11 +271,14 @@ impl RemoteFileSystem {
 }
 
 fn relative_path_to_path(relative_path: &str) -> Result<PathBuf, String> {
+    if relative_path.is_empty() || relative_path == "." {
+        return Ok(PathBuf::new());
+    }
+    if Path::new(relative_path).is_absolute() {
+        return Err("远程路径必须是工作目录内的相对路径".to_string());
+    }
     let mut path = PathBuf::new();
     for segment in relative_path.split('/') {
-        if segment.is_empty() && relative_path.is_empty() {
-            continue;
-        }
         if segment.is_empty()
             || segment == "."
             || segment == ".."
@@ -291,3 +310,7 @@ fn path_to_wire(path: &Path) -> String {
 fn display_io_error(error: std::io::Error) -> String {
     error.to_string()
 }
+
+#[cfg(test)]
+#[path = "filesystem/tests.rs"]
+mod tests;
