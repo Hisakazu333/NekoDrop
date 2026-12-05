@@ -7,6 +7,7 @@ const headerSource = readFileSync(new URL("../src/components/StudioHeader.tsx", 
 const homeSource = readFileSync(new URL("../src/components/HomeView.tsx", import.meta.url), "utf8");
 const panelSource = readFileSync(new URL("../src/components/TransferPanel.tsx", import.meta.url), "utf8");
 const themeSource = readFileSync(new URL("../src/styles/theme.css", import.meta.url), "utf8");
+const workspaceCss = readFileSync(new URL("../src/styles/workspace.css", import.meta.url), "utf8");
 const modulesSource = readFileSync(new URL("../src/studioModules.ts", import.meta.url), "utf8");
 
 test("studio module registry separates core and extension modules without unimplemented placeholders", () => {
@@ -18,16 +19,18 @@ test("studio module registry separates core and extension modules without unimpl
   assert.doesNotMatch(modulesSource, /"integrations"/);
 });
 
-test("dual-column studio shell hosts top pill navigation, extension popover, and collapsible inspector", () => {
+test("macOS SplitView shell uses clean header tabs, extension popover, and collapsible inspector", () => {
   assert.match(appSource, /inspectorOpen/);
   assert.match(appSource, /is-inspector-collapsed/);
   assert.match(appSource, /pendingReceiveOffer\?\.transfer_id/);
   assert.match(appSource, /pendingPairingRequest\?\.request_id/);
   assert.doesNotMatch(appSource, /from "\.\/components\/Rail"/);
+  assert.match(headerSource, /nd-top-tabs/);
   assert.match(headerSource, /onToggleInspector/);
   assert.match(headerSource, /折叠右侧接收面板/);
   assert.match(headerSource, /getModulesByGroup\("extension"\)/);
   assert.match(headerSource, /nd-ext-popover/);
+  assert.match(workspaceCss, /border-inline-start:\s*1px solid var\(--nd-line-soft\)/);
 });
 
 test("theme tokens follow Apple-inspired light and dark palette without AI radar templates", () => {
@@ -40,21 +43,20 @@ test("theme tokens follow Apple-inspired light and dark palette without AI radar
   assert.doesNotMatch(homeSource, /nd-stage-rings/);
 });
 
-test("home workspace orders drop well, device cards, inline timeline, and pill bottom bar", () => {
-  assert.match(homeSource, /nd-drop-well/);
-  assert.match(homeSource, /nd-device-card/);
+test("home workspace orders target row, open drop area, inline timeline, and pill composer", () => {
+  assert.match(homeSource, /nd-target-row/);
+  assert.match(homeSource, /nd-drop-area/);
   assert.match(homeSource, /data-device-drop-id=\{device\.id\}/);
   assert.match(homeSource, /<TransferTimeline \/>/);
-  assert.match(homeSource, /nd-bottom-bar/);
+  assert.match(homeSource, /nd-composer/);
 });
 
-test("right inspector exposes channel switcher, rate limit slider, switches, and receive well", () => {
+test("right inspector exposes receive switch, channel switcher, rate presets, and relay privacy notice", () => {
   assert.match(panelSource, /nd-channel-cards/);
   assert.match(panelSource, /updateIrohReceiveMode/);
   assert.match(panelSource, /元数据对中继可见/);
-  assert.match(panelSource, /nd-slider-wrap/);
   assert.match(panelSource, /saveSendLimit/);
   assert.match(panelSource, /setTextSnippetAutoCopy/);
   assert.match(panelSource, /updateOrganizeByDevice/);
-  assert.match(panelSource, /nd-receive-well/);
+  assert.match(panelSource, /nd-preset-row/);
 });

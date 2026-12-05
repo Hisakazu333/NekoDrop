@@ -45,13 +45,7 @@ interface RemoteTextFile {
 }
 
 export function RemoteWorkspaceView() {
-  const {
-    nearbyDevices,
-    trustedDevices,
-    selectedDeviceId,
-    setSelectedDeviceId,
-    setMode
-  } = useAppContext();
+  const { nearbyDevices, trustedDevices, selectedDeviceId, setSelectedDeviceId, setMode, t } = useAppContext();
   const trustedPeers = useMemo(
     () => nearbyDevices.filter((device) => device.trust_state === "Trusted"),
     [nearbyDevices]
@@ -239,17 +233,17 @@ export function RemoteWorkspaceView() {
         <div className="flex min-w-0 items-center gap-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
-              <h1 className="text-title-3-semibold text-text-primary">远程工作区</h1>
-              <span className="nd-chip" data-color="primary">实验 · 局域网 TCP</span>
+              <h1 className="text-title-3-semibold text-text-primary">{t("远程工作区")}</h1>
+              <span className="nd-chip" data-color="primary">{t("实验 · 局域网 TCP")}</span>
             </div>
             <p className="truncate text-caption-1-medium text-text-tertiary">
-              {selectedPeer ? `${displayName(selectedPeer.id, selectedPeer.name, trustedDevices)} · ${selectedPeer.platform}${rootLabel ? ` · ${rootLabel}` : ""}` : "选择一台已配对的在线设备"}
+              {selectedPeer ? `${displayName(selectedPeer.id, selectedPeer.name, trustedDevices)} · ${selectedPeer.platform}${rootLabel ? ` · ${rootLabel}` : ""}` : t("选择一台已配对的在线设备")}
             </p>
           </div>
           {selectedPeer && (
             <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-background-secondary-default px-2 py-1 text-caption-1-medium text-text-secondary">
               <RiShieldCheckLine className="size-3.5 text-status-lime-text" aria-hidden />
-              可信设备
+              {t("可信设备")}
             </span>
           )}
           {selectedPeer && (
@@ -300,27 +294,11 @@ export function RemoteWorkspaceView() {
             ))}
           </Select>
           <div className="inline-flex rounded-xl border border-border-button-default bg-background-tertiary-default p-1" role="group" aria-label="工作区视图">
-            <button
-              type="button"
-              aria-pressed={tab === "files"}
-              onClick={() => setTab("files")}
-              className={cx(
-                "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-caption-1-semibold transition-colors",
-                tab === "files" ? "bg-background-secondary-default text-text-primary shadow-xs" : "text-text-tertiary hover:text-text-primary"
-              )}
-            >
-              <RiFolderLine className="size-4" aria-hidden />文件
+            <button type="button" aria-pressed={tab === "files"} onClick={() => setTab("files")} className={cx("inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-caption-1-semibold transition-colors", tab === "files" ? "bg-background-secondary-default text-text-primary shadow-xs" : "text-text-tertiary hover:text-text-primary")}>
+              <RiFolderLine className="size-4" aria-hidden />{t("文件")}
             </button>
-            <button
-              type="button"
-              aria-pressed={tab === "terminal"}
-              onClick={() => setTab("terminal")}
-              className={cx(
-                "inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-caption-1-semibold transition-colors",
-                tab === "terminal" ? "bg-background-secondary-default text-text-primary shadow-xs" : "text-text-tertiary hover:text-text-primary"
-              )}
-            >
-              <RiTerminalBoxLine className="size-4" aria-hidden />终端
+            <button type="button" aria-pressed={tab === "terminal"} onClick={() => setTab("terminal")} className={cx("inline-flex h-7 items-center gap-1.5 rounded-lg px-2.5 text-caption-1-semibold transition-colors", tab === "terminal" ? "bg-background-secondary-default text-text-primary shadow-xs" : "text-text-tertiary hover:text-text-primary")}>
+              <RiTerminalBoxLine className="size-4" aria-hidden />{t("终端")}
             </button>
           </div>
         </div>
@@ -338,17 +316,17 @@ export function RemoteWorkspaceView() {
           <div className="max-w-md text-center">
             <RiTerminalBoxLine className="mx-auto mb-3 size-8 text-foreground-icon-tertiary" aria-hidden />
             <h2 className="text-title-3-semibold text-text-primary">
-              {trustedPeers.length === 0 ? "没有可连接的可信设备" : "选择在线设备"}
+              {t(trustedPeers.length === 0 ? "没有可连接的可信设备" : "选择在线设备")}
             </h2>
             <p className="mt-1 text-body-2-regular text-text-tertiary">
               {trustedPeers.length === 0
                 ? offlineTrustedCount > 0
-                  ? `${offlineTrustedCount} 台已配对设备当前离线。请在目标电脑打开 NekoDrop。`
-                  : "先在设备页完成配对，再从工作区连接。"
-                : "选择目标设备后即可浏览目录或启动目标系统 shell。"}
+                  ? t("{count} 台已配对设备当前离线。请在目标电脑打开 NekoDrop。", { count: offlineTrustedCount })
+                  : t("先在设备页完成配对，再从工作区连接。")
+                : t("选择目标设备后即可浏览目录或启动目标系统 shell。")}
             </p>
             <Button variant="secondary" size="small" className="mt-4" onClick={() => setMode("devices")}>
-              管理设备
+              {t("管理设备")}
             </Button>
           </div>
         </div>
@@ -389,13 +367,13 @@ export function RemoteWorkspaceView() {
           <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(240px,0.8fr)_minmax(0,1.2fr)]">
             <div className="flex min-h-0 flex-col border-b border-separator-border lg:border-b-0 lg:border-e">
               <div className="grid grid-cols-[minmax(0,1fr)_90px] gap-3 border-b border-separator-border px-4 py-2 text-caption-1-semibold text-text-tertiary">
-                <span>名称</span><span className="text-end">大小</span>
+                <span>{t("名称")}</span><span className="text-end">{t("大小")}</span>
               </div>
               <div className="min-h-0 flex-1 overflow-y-auto p-1.5">
                 {directoryLoading ? (
-                  <p className="px-3 py-4 text-body-2-regular text-text-tertiary">正在读取目录…</p>
+                  <p className="px-3 py-4 text-body-2-regular text-text-tertiary">{t("正在读取目录…")}</p>
                 ) : sortedEntries.length === 0 ? (
-                  <p className="px-3 py-4 text-body-2-regular text-text-tertiary">此目录为空</p>
+                  <p className="px-3 py-4 text-body-2-regular text-text-tertiary">{t("此目录为空")}</p>
                 ) : sortedEntries.map((entry) => (
                   <button
                     key={entry.path}
@@ -414,7 +392,7 @@ export function RemoteWorkspaceView() {
                       }
                     }}
                     disabled={entry.is_symlink || directoryLoading || fileLoading}
-                    title={entry.is_symlink ? "符号链接暂不支持浏览" : undefined}
+                    title={entry.is_symlink ? t("符号链接暂不支持浏览") : undefined}
                     className={cx(
                       "grid w-full grid-cols-[minmax(0,1fr)_90px] items-center gap-3 rounded-lg px-2.5 py-2 text-start transition-colors hover:bg-background-secondary-hover",
                       "outline-none focus-visible:ring-2 focus-visible:ring-border-focus-ring",
@@ -433,7 +411,7 @@ export function RemoteWorkspaceView() {
                 ))}
                 {directory?.truncated && (
                   <p className="px-3 py-2 text-caption-1-medium text-text-tertiary">
-                    目录内容过多，仅显示前 4000 项
+                    {t("目录内容过多，仅显示前 4000 项")}
                   </p>
                 )}
               </div>
@@ -441,25 +419,19 @@ export function RemoteWorkspaceView() {
             <div className="flex min-h-0 flex-col">
               <div className="flex min-h-12 items-center justify-between gap-3 border-b border-separator-border px-4 py-2">
                 <div className="min-w-0">
-                  <div className="truncate text-body-2-medium text-text-primary">{selectedFile?.path ?? "文件预览"}</div>
+                  <div className="truncate text-body-2-medium text-text-primary">{selectedFile?.path ?? t("文件预览")}</div>
                   <div className="text-caption-1-medium text-text-tertiary">
-                    {selectedFile ? `${formatSize(selectedFile.size)} · UTF-8 文本` : "选择一个文本文件以查看或编辑"}
+                    {selectedFile ? t("{size} · UTF-8 文本", { size: formatSize(selectedFile.size) }) : t("选择一个文本文件以查看或编辑")}
                   </div>
                 </div>
                 {selectedFile && (
-                  <Button
-                    variant="primary"
-                    size="small"
-                    leadingIcon={RiSave3Line}
-                    disabled={saving || fileLoading || draft === selectedFile.content}
-                    onClick={() => void saveFile()}
-                  >
-                    {saving ? "保存中" : "保存"}
+                  <Button variant="primary" size="small" leadingIcon={RiSave3Line} disabled={saving || fileLoading || draft === selectedFile.content} onClick={() => void saveFile()}>
+                    {t(saving ? "保存中" : "保存")}
                   </Button>
                 )}
               </div>
               {fileLoading ? (
-                <div className="flex flex-1 items-center justify-center text-body-2-regular text-text-tertiary">正在读取文件…</div>
+                <div className="flex flex-1 items-center justify-center text-body-2-regular text-text-tertiary">{t("正在读取文件…")}</div>
               ) : selectedFile ? (
                 <div className="min-h-0 flex-1 overflow-y-auto p-3">
                   <Textarea
@@ -475,10 +447,10 @@ export function RemoteWorkspaceView() {
               ) : (
                 <div className="flex flex-1 items-center justify-center p-5 text-center text-body-2-regular text-text-tertiary">
                   {selectedEntry?.is_directory
-                    ? "双击打开目录。可使用工具栏重命名或删除。"
+                    ? t("双击打开目录。可使用工具栏重命名或删除。")
                     : directoryLoading
                       ? ""
-                      : "文件内容会显示在这里"}
+                      : t("文件内容会显示在这里")}
                 </div>
               )}
             </div>

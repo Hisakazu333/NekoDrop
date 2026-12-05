@@ -3,6 +3,7 @@ import { RiFolderOpenLine } from "@remixicon/react";
 import { Button } from "@/ui/controls";
 import { Input } from "@/ui/controls";
 import { invokeCommand } from "../tauri";
+import { useAppContext } from "../context/AppContext";
 
 interface WorkspaceRoot {
   root_label: string;
@@ -25,6 +26,7 @@ export function RemoteWorkspaceRootPicker({
   onChanged,
   onError
 }: RemoteWorkspaceRootPickerProps) {
+  const { t } = useAppContext();
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState(rootPath);
   const [saving, setSaving] = useState(false);
@@ -67,7 +69,7 @@ export function RemoteWorkspaceRootPicker({
           setIsEditing(true);
         }}
       >
-        更换目录
+        {t("更换目录")}
       </Button>
     );
   }
@@ -75,7 +77,7 @@ export function RemoteWorkspaceRootPicker({
   return (
     <form className="flex min-w-[280px] flex-wrap items-end gap-2" onSubmit={(event) => void applyRoot(event)}>
       <Input
-        aria-label="目标设备工作目录绝对路径"
+        aria-label={t("更换目录")}
         size="small"
         value={draft}
         onChange={setDraft}
@@ -86,7 +88,7 @@ export function RemoteWorkspaceRootPicker({
         dir="auto"
       />
       <Button type="submit" variant="primary" size="small" disabled={saving || !draft.trim() || draft.trim() === rootPath}>
-        {saving ? "切换中" : "应用"}
+        {t(saving ? "切换中" : "应用")}
       </Button>
       <Button
         type="button"
@@ -98,7 +100,7 @@ export function RemoteWorkspaceRootPicker({
           setIsEditing(false);
         }}
       >
-        取消
+        {t("取消")}
       </Button>
     </form>
   );

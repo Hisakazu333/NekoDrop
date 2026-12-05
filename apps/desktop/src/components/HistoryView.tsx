@@ -1,30 +1,12 @@
 import React, { useState } from "react";
 import {
-  RiArrowUpLine,
-  RiDownload2Line,
-  RiFileCopyLine,
-  RiCheckLine,
-  RiFolderOpenLine,
-  RiRefreshLine,
-  RiDeleteBinLine,
-  RiSearchLine
+  RiArrowUpLine, RiDownload2Line, RiFileCopyLine, RiCheckLine,
+  RiFolderOpenLine, RiRefreshLine, RiDeleteBinLine, RiSearchLine
 } from "@remixicon/react";
-import { Button } from "@/ui/controls";
-import { IconButton } from "@/ui/controls";
-import { Chip, type ChipColor } from "@/ui/controls";
-import { Input } from "@/ui/controls";
 import {
-  SegmentedControl,
-  SegmentedControlItem
+  Button, IconButton, Chip, type ChipColor, Input, SegmentedControl, SegmentedControlItem
 } from "@/ui/controls";
-import {
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell
-} from "@/ui/table";
+import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@/ui/table";
 import { ScrollFade, useScrollFade } from "@/ui/scrollFade";
 import { useAppContext } from "../context/AppContext";
 import { formatBytes } from "../transferProgress";
@@ -56,14 +38,8 @@ function formatTime(ms: number | null | undefined) {
  */
 export function HistoryView() {
   const {
-    transfers,
-    resendTransfer,
-    openTransferLocation,
-    deleteTransfer,
-    clearTransferHistory,
-    setToast,
-    setError,
-    busy
+    transfers, resendTransfer, openTransferLocation, deleteTransfer, clearTransferHistory,
+    setToast, setError, busy, t
   } = useAppContext();
   const [filter, setFilter] = useState<"all" | "send" | "receive">("all");
   const [query, setQuery] = useState("");
@@ -81,7 +57,7 @@ export function HistoryView() {
     try {
       const text = await invokeCommand<string>("read_received_text", { transferId: transfer.id });
       await copyTextToClipboard(text);
-      setToast?.("文本已复制到剪贴板");
+      setToast?.(t("文本已复制到剪贴板"));
     } catch (error) {
       setError?.(error instanceof Error ? error.message : String(error));
     } finally {
@@ -103,75 +79,61 @@ export function HistoryView() {
     return (
       (transfer.root_name ?? "").toLowerCase().includes(q) ||
       (transfer.peer_name ?? "").toLowerCase().includes(q) ||
-      statusMeta(transfer).text.toLowerCase().includes(q)
+      statusMeta(transfer).text.toLowerCase().includes(q) ||
+      t(statusMeta(transfer).text).toLowerCase().includes(q)
     );
   });
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        onScroll={scrollFade.onScroll}
-        className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-5"
-      >
+      <div onScroll={scrollFade.onScroll} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain px-6 py-5">
         <div className="flex flex-col gap-1">
-          <h2 className="text-title-2-medium text-text-primary">历史</h2>
-          <p className="text-body-2-regular text-text-secondary">最近的发送与接收记录</p>
+          <h2 className="text-title-2-medium text-text-primary">{t("历史")}</h2>
+          <p className="text-body-2-regular text-text-secondary">{t("最近的发送与接收记录")}</p>
         </div>
 
-        {/* Summary Stat Cards */}
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           <div className="flex flex-col gap-1 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
-            <span className="text-caption-1-medium text-text-tertiary">总记录</span>
-            <span className="text-title-2-medium text-text-primary tabular-nums">
-              {transfers.length}
-            </span>
+            <span className="text-caption-1-medium text-text-tertiary">{t("总记录")}</span>
+            <span className="text-title-2-medium text-text-primary tabular-nums">{transfers.length}</span>
           </div>
           <div className="flex flex-col gap-1 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
-            <span className="text-caption-1-medium text-text-tertiary">成功</span>
-            <span className="text-title-2-medium text-status-lime-text tabular-nums">
-              {succeeded.length}
-            </span>
+            <span className="text-caption-1-medium text-text-tertiary">{t("成功")}</span>
+            <span className="text-title-2-medium text-status-lime-text tabular-nums">{succeeded.length}</span>
           </div>
           <div className="flex flex-col gap-1 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
-            <span className="text-caption-1-medium text-text-tertiary">失败</span>
-            <span
-              className={`text-title-2-medium tabular-nums ${
-                failed.length > 0 ? "text-text-error-primary" : "text-text-primary"
-              }`}
-            >
+            <span className="text-caption-1-medium text-text-tertiary">{t("失败")}</span>
+            <span className={`text-title-2-medium tabular-nums ${failed.length > 0 ? "text-text-error-primary" : "text-text-primary"}`}>
               {failed.length}
             </span>
           </div>
           <div className="flex flex-col gap-1 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
-            <span className="text-caption-1-medium text-text-tertiary">累计传输</span>
-            <span className="text-title-2-medium text-text-primary tabular-nums">
-              {formatBytes(totalBytes)}
-            </span>
+            <span className="text-caption-1-medium text-text-tertiary">{t("累计传输")}</span>
+            <span className="text-title-2-medium text-text-primary tabular-nums">{formatBytes(totalBytes)}</span>
           </div>
         </div>
 
-        {/* Filter & Search toolbar */}
         <div className="flex flex-wrap items-center gap-3">
           <SegmentedControl
-            aria-label="按方向筛选"
+            aria-label={t("全部")}
             selectedKeys={[filter]}
             onSelectionChange={(keys) => {
               const first = Array.from(keys)[0];
               if (first === "all" || first === "send" || first === "receive") setFilter(first);
             }}
           >
-            <SegmentedControlItem id="all">全部</SegmentedControlItem>
-            <SegmentedControlItem id="send">发送</SegmentedControlItem>
-            <SegmentedControlItem id="receive">接收</SegmentedControlItem>
+            <SegmentedControlItem id="all">{t("全部")}</SegmentedControlItem>
+            <SegmentedControlItem id="send">{t("发出")}</SegmentedControlItem>
+            <SegmentedControlItem id="receive">{t("收到")}</SegmentedControlItem>
           </SegmentedControl>
 
           {transfers.length > 0 && (
             <Input
-              aria-label="搜索历史记录"
+              aria-label={t("搜索名称 / 对方 / 状态…")}
               size="small"
               type="search"
               leadingIcon={RiSearchLine}
-              placeholder="搜索名称 / 对方 / 状态…"
+              placeholder={t("搜索名称 / 对方 / 状态…")}
               value={query}
               onChange={setQuery}
               className="history-search max-w-[240px] flex-1"
@@ -179,33 +141,26 @@ export function HistoryView() {
           )}
 
           {transfers.length > 0 && (
-            <Button
-              variant="danger"
-              size="small"
-              leadingIcon={RiDeleteBinLine}
-              onClick={() => void clearTransferHistory()}
-              className="ms-auto"
-            >
-              清空历史
+            <Button variant="danger" size="small" leadingIcon={RiDeleteBinLine} onClick={() => void clearTransferHistory()} className="ms-auto">
+              {t("清空历史")}
             </Button>
           )}
         </div>
 
-
         <div className="overflow-hidden rounded-2xl border border-border-button-default bg-background-secondary-default">
           {visible.length === 0 ? (
             <div className="p-6 text-center text-body-2-regular text-text-tertiary">
-              {query.trim() ? `没有匹配「${query.trim()}」的记录。` : "还没有传输记录。"}
+              {query.trim() ? t("没有匹配「{query}」的记录。", { query: query.trim() }) : t("还没有传输记录。")}
             </div>
           ) : (
-            <Table aria-label="传输历史记录" size="sm">
+            <Table aria-label={t("传输记录")} size="sm">
               <TableHeader>
-                <TableColumn>名称</TableColumn>
-                <TableColumn>对方</TableColumn>
-                <TableColumn>大小</TableColumn>
-                <TableColumn>状态</TableColumn>
-                <TableColumn>时间</TableColumn>
-                <TableColumn>操作</TableColumn>
+                <TableColumn>{t("名称")}</TableColumn>
+                <TableColumn>{t("对方")}</TableColumn>
+                <TableColumn>{t("大小")}</TableColumn>
+                <TableColumn>{t("状态")}</TableColumn>
+                <TableColumn>{t("时间")}</TableColumn>
+                <TableColumn>{t("操作")}</TableColumn>
               </TableHeader>
               <TableBody items={visible}>
                 {(transfer) => {
@@ -215,15 +170,11 @@ export function HistoryView() {
                       <TableCell>
                         <div className="flex min-w-0 items-center gap-2">
                           <span className="inline-flex size-6 shrink-0 items-center justify-center rounded-md bg-background-tertiary-default text-foreground-icon-secondary">
-                            {transfer.direction === "send" ? (
-                              <RiArrowUpLine className="size-3.5" aria-hidden />
-                            ) : (
-                              <RiDownload2Line className="size-3.5" aria-hidden />
-                            )}
+                            {transfer.direction === "send" ? <RiArrowUpLine className="size-3.5" aria-hidden /> : <RiDownload2Line className="size-3.5" aria-hidden />}
                           </span>
                           <div className="min-w-0">
                             <div className="max-w-[200px] truncate text-body-2-medium text-text-primary">
-                              {transfer.root_name || "未命名传输"}
+                              {transfer.root_name || t("未命名传输")}
                             </div>
                             {transfer.error_message && (
                               <div className="max-w-[200px] truncate text-caption-1-medium text-text-error-primary">
@@ -233,59 +184,27 @@ export function HistoryView() {
                           </div>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <span className="text-body-2-regular text-text-secondary">
-                          {transfer.peer_name ?? "—"}
-                        </span>
-                      </TableCell>
+                      <TableCell><span className="text-body-2-regular text-text-secondary">{transfer.peer_name ?? "—"}</span></TableCell>
                       <TableCell>
                         <span className="text-body-2-regular text-text-secondary tabular-nums">
-                          {transfer.file_count} 项 · {formatBytes(transfer.total_bytes)}
+                          {t("{count} 项", { count: transfer.file_count })} · {formatBytes(transfer.total_bytes)}
                         </span>
                       </TableCell>
-                      <TableCell>
-                        <Chip variant="caption" color={meta.color}>
-                          {meta.text}
-                        </Chip>
-                      </TableCell>
-                      <TableCell>
-                        <span className="text-caption-1-medium text-text-tertiary tabular-nums">
-                          {formatTime(transfer.updated_at_ms ?? null)}
-                        </span>
-                      </TableCell>
+                      <TableCell><Chip variant="caption" color={meta.color}>{t(meta.text)}</Chip></TableCell>
+                      <TableCell><span className="text-caption-1-medium text-text-tertiary tabular-nums">{formatTime(transfer.updated_at_ms ?? null)}</span></TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
                           {isTextSnippet(transfer) && (
-                            <IconButton
-                              aria-label="复制文本到剪贴板"
-                              icon={copyingId === transfer.id ? RiCheckLine : RiFileCopyLine}
-                              size="small"
-                              disabled={busy === "open" || copyingId === transfer.id}
-                              onClick={() => void copyReceivedText(transfer)}
-                              title="复制文本到剪贴板"
-                            />
+                            <IconButton aria-label={t("复制文本到剪贴板")} icon={copyingId === transfer.id ? RiCheckLine : RiFileCopyLine}
+                              size="small" disabled={busy === "open" || copyingId === transfer.id}
+                              onClick={() => void copyReceivedText(transfer)} title={t("复制文本到剪贴板")} />
                           )}
-                          <IconButton
-                            aria-label="打开位置"
-                            icon={RiFolderOpenLine}
-                            size="small"
-                            onClick={() => void openTransferLocation(transfer)}
-                            title="打开位置"
-                          />
-                          <IconButton
-                            aria-label="重新发送"
-                            icon={RiRefreshLine}
-                            size="small"
-                            onClick={() => void resendTransfer(transfer)}
-                            title="重新发送"
-                          />
-                          <IconButton
-                            aria-label="删除记录"
-                            icon={RiDeleteBinLine}
-                            size="small"
-                            onClick={() => void deleteTransfer(transfer)}
-                            title="删除记录"
-                          />
+                          <IconButton aria-label={t("打开位置")} icon={RiFolderOpenLine} size="small"
+                            onClick={() => void openTransferLocation(transfer)} title={t("打开位置")} />
+                          <IconButton aria-label={t("重新发送")} icon={RiRefreshLine} size="small"
+                            onClick={() => void resendTransfer(transfer)} title={t("重新发送")} />
+                          <IconButton aria-label={t("删除记录")} icon={RiDeleteBinLine} size="small"
+                            onClick={() => void deleteTransfer(transfer)} title={t("删除记录")} />
                         </div>
                       </TableCell>
                     </TableRow>

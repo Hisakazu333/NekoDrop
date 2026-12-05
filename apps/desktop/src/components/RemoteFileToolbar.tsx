@@ -12,6 +12,7 @@ import { Button } from "@/ui/controls";
 import { IconButton } from "@/ui/controls";
 import { Input } from "@/ui/controls";
 import { invokeCommand } from "../tauri";
+import { useAppContext } from "../context/AppContext";
 
 interface SelectedEntry {
   name: string;
@@ -50,6 +51,7 @@ export function RemoteFileToolbar({
   onChanged,
   onError
 }: RemoteFileToolbarProps) {
+  const { t } = useAppContext();
   const [editMode, setEditMode] = useState<NameEditMode | null>(null);
   const [nameDraft, setNameDraft] = useState("");
   const [mutating, setMutating] = useState(false);
@@ -129,8 +131,8 @@ export function RemoteFileToolbar({
     <div className="border-b border-separator-border px-4 py-2">
       <div className="flex min-h-8 flex-wrap items-center gap-2">
         <IconButton
-          aria-label="上级目录"
-          title="上级目录"
+          aria-label={t("上级目录")}
+          title={t("上级目录")}
           icon={RiArrowUpSLine}
           size="small"
           disabled={directoryPath === "." || isDisabled}
@@ -140,8 +142,8 @@ export function RemoteFileToolbar({
           {directoryPath}
         </div>
         <IconButton
-          aria-label="刷新目录"
-          title="刷新目录"
+          aria-label={t("刷新目录")}
+          title={t("刷新目录")}
           icon={RiRefreshLine}
           size="small"
           disabled={isDisabled}
@@ -154,21 +156,21 @@ export function RemoteFileToolbar({
           disabled={isDisabled}
           onClick={beginCreate}
         >
-          新建目录
+          {t("新建目录")}
         </Button>
         {selectedEntry && (
           <>
             <IconButton
-              aria-label="重命名所选项"
-              title="重命名"
+              aria-label={t("重命名")}
+              title={t("重命名")}
               icon={RiEditLine}
               size="small"
               disabled={!canMutateSelection}
               onClick={beginRename}
             />
             <IconButton
-              aria-label="删除所选项"
-              title="删除"
+              aria-label={t("删除")}
+              title={t("删除")}
               icon={RiDeleteBinLine}
               size="small"
               disabled={!canMutateSelection}
@@ -180,27 +182,27 @@ export function RemoteFileToolbar({
       {editMode && (
         <form className="mt-2 flex items-end gap-2" onSubmit={(event) => void submitNameEdit(event)}>
           <Input
-            aria-label={editMode === "create" ? "新目录名称" : "新名称"}
+            aria-label={t(editMode === "create" ? "目录名称" : "新名称")}
             size="small"
             value={nameDraft}
             onChange={setNameDraft}
-            placeholder={editMode === "create" ? "目录名称" : "新名称"}
+            placeholder={t(editMode === "create" ? "目录名称" : "新名称")}
             disabled={isDisabled}
             autoFocus
             className="min-w-0 flex-1"
             dir="auto"
           />
           <IconButton
-            aria-label={editMode === "create" ? "创建目录" : "保存名称"}
-            title={editMode === "create" ? "创建目录" : "保存名称"}
+            aria-label={t(editMode === "create" ? "新建目录" : "保存")}
+            title={t(editMode === "create" ? "新建目录" : "保存")}
             icon={RiCheckLine}
             size="small"
             disabled={isDisabled || !nameDraft.trim()}
             type="submit"
           />
           <IconButton
-            aria-label="取消"
-            title="取消"
+            aria-label={t("取消")}
+            title={t("取消")}
             icon={RiCloseLine}
             size="small"
             disabled={isDisabled}
@@ -210,7 +212,7 @@ export function RemoteFileToolbar({
       )}
       {selectedEntry?.is_symlink && (
         <p className="mt-1.5 text-caption-1-medium text-text-tertiary">
-          符号链接不可浏览或修改
+          {t("符号链接不可浏览或修改")}
         </p>
       )}
     </div>

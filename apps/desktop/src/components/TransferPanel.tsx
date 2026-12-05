@@ -1,13 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import {
-  RiCheckLine, RiFileCopyLine, RiFolderOpenLine, RiSettings3Line, RiShieldCheckLine
+  RiCheckLine, RiFileCopyLine, RiFolderOpenLine, RiShieldCheckLine
 } from "@remixicon/react";
-import { Button, Chip, IconButton, SegmentedControl, SegmentedControlItem, Switch } from "@/ui/controls";
+import { Button, Chip, SegmentedControl, SegmentedControlItem, Switch } from "@/ui/controls";
 import { useAppContext } from "../context/AppContext";
 import { buildTransferProgressViewModel, formatBytes } from "../transferProgress";
 import { copyTextToClipboard, lastPathSegment, portFromBindAddr } from "../context/helpers";
 
-const THROTTLE_STEPS = [0, 512, 1024, 2048, 5120, 10240, 20480, 51200] as const;
 const THROTTLE_PRESETS = [
   { kbps: 0, label: "不限" },
   { kbps: 2048, label: "2M" },
@@ -15,28 +14,14 @@ const THROTTLE_PRESETS = [
   { kbps: 51200, label: "50M" }
 ] as const;
 
-function formatLimitLabel(kbps: number): string {
-  if (kbps <= 0) return "不限";
+function formatLimitLabel(kbps: number, unlimitedText: string): string {
+  if (kbps <= 0) return unlimitedText;
   if (kbps < 1024) return `${kbps} KB/s`;
   const mb = kbps / 1024;
   return `${Number.isInteger(mb) ? mb : mb.toFixed(1)} MB/s`;
 }
 
-function closestThrottleStep(kbps: number): number {
-  if (kbps <= 0) return 0;
-  let bestIndex = 1;
-  let bestDiff = Math.abs(THROTTLE_STEPS[1] - kbps);
-  for (let i = 2; i < THROTTLE_STEPS.length; i++) {
-    const diff = Math.abs(THROTTLE_STEPS[i] - kbps);
-    if (diff < bestDiff) {
-      bestDiff = diff;
-      bestIndex = i;
-    }
-  }
-  return bestIndex;
-}
-
-function securityModeLabel(mode: string | null | undefined): string | null {
+function securityModeKey(mode: string | null | undefined): string | null {
   if (mode === "authenticated_encrypted_session") return "已认证加密";
   if (mode === "encrypted_session") return "已加密";
   if (mode === "legacy_plain") return "兼容明文";
@@ -46,27 +31,13 @@ function securityModeLabel(mode: string | null | undefined): string | null {
 export function TransferPanel() {
   const {
     snapshot, receiveSession, receiveStatus, receiveReport, receiveTransferStatus, transferStatus,
-    busy, startReceive, stopReceive, copyConnectionCode, setToast, setError, setMode, openPath,
+    busy, startReceive, stopReceive, copyConnectionCode, setToast, setError, openPath,
     pendingReceiveOffer, pendingPairingRequest, respondReceiveOffer, respondPairingRequest,
     cancelCurrentTransfer, transferMetrics, updateIrohReceiveMode, autoCopyTextSnippets,
-    setTextSnippetAutoCopy, updateOrganizeByDevice, saveSendLimit
+    setTextSnippetAutoCopy, updateOrganizeByDevice, saveSendLimit, t
   } = useAppContext();
 
   const [channelTab, setChannelTab] = useState<"lan" | "iroh">("lan");
-  const committedLimit = snapshot?.send_limit_kbps ?? 0;
-  const [draftLimit, setDraftLimit] = useState(committedLimit);
-  const limitCommitTimer = useRef<number | undefined>(undefined);
-
-  useEffect(() => {
-    setDraftLimit(committedLimit);
-  }, [committedLimit]);
-
-  useEffect(() => {
-    return () => {
-      if (limitCommitTimer.current !== undefined) window.clearTimeout(limitCommitTimer.current);
-    };
-  }, []);
-
   const status = receiveTransferStatus ?? (transferStatus?.direction === "receive" ? transferStatus : null);
   const active = status && ["accepted", "auto_accepted", "transferring", "verifying"].includes(status.phase);
   const completed = status?.phase === "completed" && status.file_count > 0;
@@ -81,75 +52,42 @@ export function TransferPanel() {
     snapshot?.iroh_receive_mode === "direct" || snapshot?.iroh_receive_mode === "relay"
       ? snapshot.iroh_receive_mode
       : "off";
-  const irohLabel = irohMode === "direct" ? "直连" : irohMode === "relay" ? "中继" : "已关闭";
-  const throttleStep = closestThrottleStep(draftLimit);
-  const throttlePercent = draftLimit <= 0 ? 0 : Math.round((throttleStep / (THROTTLE_STEPS.length - 1)) * 100);
-  const securityText = securityModeLabel(receiveReport?.security_mode);
+  const irohLabel = t(irohMode === "direct" ? "直连" : irohMode === "relay" ? "中继" : "已关闭");
+  const limitKbps = snapshot?.send_limit_kbps ?? 0;
+  const securityKey = securityModeKey(receiveReport?.security_mode);
 
   async function copyCrossNetworkCode(code: string) {
     try {
       await copyTextToClipboard(code);
-      setToast("已复制跨网收件码");
+      setToast(t("已复制跨网收件码"));
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : String(nextError));
     }
   }
 
-  function handleThrottleSlide(stepIndex: number) {
-    const nextKbps = THROTTLE_STEPS[stepIndex] ?? 0;
-    setDraftLimit(nextKbps);
-    if (limitCommitTimer.current !== undefined) window.clearTimeout(limitCommitTimer.current);
-    limitCommitTimer.current = window.setTimeout(() => {
-      void saveSendLimit(nextKbps);
-    }, 180);
-  }
-
-  function commitThrottleKbps(nextKbps: number) {
-    if (limitCommitTimer.current !== undefined) window.clearTimeout(limitCommitTimer.current);
-    setDraftLimit(nextKbps);
-    void saveSendLimit(nextKbps);
-  }
-
   return (
-    <aside className="nd-inspector" aria-label="接收端">
+    <aside className="nd-inspector" aria-label={t("接收端")}>
       <header className="nd-inspector-heading">
-        <h2>接收端</h2>
-        <IconButton
-          variant="ghost"
-          size="xs"
-          icon={RiSettings3Line}
-          aria-label="收件设置"
-          title="打开设置"
-          onClick={() => setMode("settings")}
+        <h2>{t("接收端")}</h2>
+        <Switch
+          aria-label={t("本机收件")}
+          isSelected={Boolean(receiveSession)}
+          isDisabled={startingOrStopping}
+          onChange={(checked) => void (checked ? startReceive() : stopReceive())}
         />
       </header>
 
       <div className="nd-inspector-scroll tauri-no-drag">
-        <section className="nd-inspector-section" aria-label="接收通道">
-          <div className="nd-inspector-subhead">
-            <span className="nd-inspector-kicker">接收通道</span>
-            <button
-              type="button"
-              className="nd-micro-link"
-              onClick={() => {
-                if (channelTab === "iroh" && crossNetworkCode) void copyCrossNetworkCode(crossNetworkCode);
-                else if (receiveSession) void copyConnectionCode();
-                else setMode("settings");
-              }}
-            >
-              {receiveSession ? "复制收件码" : "收件设置"}
-            </button>
-          </div>
-
-          <div className="nd-channel-cards" role="group" aria-label="通道视图切换">
+        <section className="nd-inspector-section" aria-label={t("接收通道")}>
+          <div className="nd-channel-cards" role="group" aria-label={t("接收通道")}>
             <button
               type="button"
               className="nd-channel-card"
               aria-pressed={channelTab === "lan"}
               onClick={() => setChannelTab("lan")}
             >
-              <strong>局域网</strong>
-              <span>{listeningPort ? `:${listeningPort}` : "未开启"}</span>
+              <strong>{t("局域网")}</strong>
+              <span>{listeningPort ? `:${listeningPort}` : t("未开启")}</span>
             </button>
             <button
               type="button"
@@ -157,7 +95,7 @@ export function TransferPanel() {
               aria-pressed={channelTab === "iroh"}
               onClick={() => setChannelTab("iroh")}
             >
-              <strong>跨网 iroh</strong>
+              <strong>{t("跨网 iroh")}</strong>
               <span>{irohLabel}</span>
             </button>
           </div>
@@ -165,12 +103,14 @@ export function TransferPanel() {
           {channelTab === "lan" ? (
             <>
               <p className="text-caption-1-medium text-text-tertiary">
-                {receiveSession ? `监听 ${receiveSession.bind_addr}` : "开启本机收件后可接收局域网文件"}
+                {receiveSession
+                  ? t("监听 {addr}", { addr: receiveSession.bind_addr })
+                  : t("开启本机收件后可接收局域网文件")}
               </p>
               {receiveSession && (
                 <div className="nd-code-actions">
                   <Button leadingIcon={RiFileCopyLine} size="small" onClick={() => void copyConnectionCode()}>
-                    复制局域网码
+                    {t("复制局域网码")}
                   </Button>
                   {receiveDir && (
                     <Button
@@ -180,7 +120,7 @@ export function TransferPanel() {
                       title={receiveDir}
                       onClick={() => void openPath(receiveDir)}
                     >
-                      接收目录
+                      {t("打开目录")}
                     </Button>
                   )}
                 </div>
@@ -189,7 +129,7 @@ export function TransferPanel() {
           ) : (
             <>
               <SegmentedControl
-                aria-label="跨网收件通道"
+                aria-label={t("跨网收件")}
                 selectedKeys={[irohMode]}
                 isDisabled={busy === "receive-policy"}
                 onSelectionChange={(keys) => {
@@ -199,143 +139,62 @@ export function TransferPanel() {
                   }
                 }}
               >
-                <SegmentedControlItem id="off">关闭</SegmentedControlItem>
-                <SegmentedControlItem id="direct">直连</SegmentedControlItem>
-                <SegmentedControlItem id="relay">中继</SegmentedControlItem>
+                <SegmentedControlItem id="off">{t("关闭")}</SegmentedControlItem>
+                <SegmentedControlItem id="direct">{t("直连")}</SegmentedControlItem>
+                <SegmentedControlItem id="relay">{t("中继")}</SegmentedControlItem>
               </SegmentedControl>
               <p className="text-caption-1-medium text-text-tertiary">
-                {irohMode === "relay"
-                  ? "中继经 n0 公共中继转发密文，连接元数据对中继可见。"
-                  : "直连纯打洞；中继经 n0 公共中继转发密文，连接元数据对中继可见。"}
+                {t(
+                  irohMode === "relay"
+                    ? "中继经 n0 公共中继转发密文，连接元数据对中继可见。"
+                    : "直连纯打洞；中继经 n0 公共中继转发密文，连接元数据对中继可见。"
+                )}
               </p>
               {crossNetworkCode && (
                 <Button leadingIcon={RiFileCopyLine} size="small" onClick={() => void copyCrossNetworkCode(crossNetworkCode)}>
-                  复制跨网收件码
+                  {t("复制跨网收件码")}
                 </Button>
               )}
             </>
           )}
         </section>
 
-        <section className="nd-inspector-section" aria-label="传输参数">
-          {active && progress && (
-            <div className="grid gap-1.5">
-              <div className="nd-inspector-subhead">
-                <span className="nd-inspector-kicker">正在接收 · {progress.percentLabel}</span>
-                <button
-                  type="button"
-                  className="nd-micro-link"
-                  disabled={busy === "cancel-transfer"}
-                  onClick={() => void cancelCurrentTransfer("receive")}
-                >
-                  取消
-                </button>
-              </div>
-              <div className="nd-slider-track" role="status" aria-label="接收进度">
-                <div className="nd-slider-fill" style={{ width: `${progress.progressPercent}%` }} />
-              </div>
-              <p className="truncate text-caption-1-medium text-text-tertiary" title={progress.currentFileLabel ?? undefined}>
-                {progress.bytesLabel}{progress.currentFileLabel ? ` · ${progress.currentFileLabel}` : ""}
-              </p>
-            </div>
-          )}
-
+        <section className="nd-inspector-section" aria-label={t("来件")}>
           <div className="nd-inspector-subhead">
-            <span className="nd-inspector-kicker">发送限速</span>
-            <span className="nd-mono-num text-caption-1-semibold text-text-primary">{formatLimitLabel(draftLimit)}</span>
-          </div>
-
-          <div className="nd-slider-wrap">
-            <div className="nd-slider-track">
-              <div className="nd-slider-fill" style={{ width: `${throttlePercent}%` }} />
-            </div>
-            <div className="nd-slider-thumb" style={{ left: `${throttlePercent}%` }} />
-            <input
-              type="range"
-              className="nd-slider-range"
-              aria-label="发送限速滑块"
-              min={0}
-              max={THROTTLE_STEPS.length - 1}
-              step={1}
-              value={throttleStep}
-              onChange={(event) => handleThrottleSlide(Number(event.currentTarget.value))}
-            />
-          </div>
-
-          <div className="nd-preset-row" role="group" aria-label="限速快捷档位">
-            {THROTTLE_PRESETS.map((preset) => (
+            <span className="nd-inspector-kicker">{t("来件")}</span>
+            {active && progress && (
               <button
                 type="button"
-                key={preset.kbps}
-                className="nd-preset-btn"
-                aria-pressed={draftLimit === preset.kbps}
-                onClick={() => commitThrottleKbps(preset.kbps)}
+                className="nd-micro-link"
+                disabled={busy === "cancel-transfer"}
+                onClick={() => void cancelCurrentTransfer("receive")}
               >
-                {preset.label}
+                {t("取消")}
               </button>
-            ))}
-          </div>
-        </section>
-
-        <section className="nd-inspector-section" aria-label="快捷控制">
-          <div className="nd-toggle-row">
-            <span className="nd-toggle-label">本机收件</span>
-            <Switch
-              aria-label="本机收件"
-              isSelected={Boolean(receiveSession)}
-              isDisabled={startingOrStopping}
-              onChange={(checked) => void (checked ? startReceive() : stopReceive())}
-            />
-          </div>
-
-          <div className="nd-toggle-row">
-            <span className="nd-toggle-label">自动复制文本</span>
-            <Switch
-              aria-label="自动复制文本"
-              isSelected={autoCopyTextSnippets}
-              onChange={setTextSnippetAutoCopy}
-            />
-          </div>
-
-          <div className="nd-toggle-row">
-            <span className="nd-toggle-label">按设备归档</span>
-            <Switch
-              aria-label="快捷按设备归档"
-              isSelected={snapshot?.organize_receive_by_device ?? false}
-              onChange={(checked) => void updateOrganizeByDevice(checked)}
-            />
-          </div>
-        </section>
-
-        <section className="nd-inspector-section" aria-label="来件与配对">
-          <div className="nd-inspector-subhead">
-            <span className="nd-inspector-kicker">来件</span>
-            <button type="button" className="nd-micro-link" onClick={() => setMode("transfers")}>
-              历史
-            </button>
+            )}
           </div>
 
           {pendingPairingRequest ? (
-            <div className="nd-receive-well" aria-label="配对请求">
+            <div className="nd-receive-card" aria-label={t("接受配对")}>
               <div className="flex items-center gap-1.5 text-caption-1-semibold text-text-primary">
                 <RiShieldCheckLine className="size-4 text-accent-500" aria-hidden />
                 <span>{pendingPairingRequest.device_name}</span>
               </div>
               <p className="nd-pairing-code" dir="ltr">{pendingPairingRequest.pairing_code}</p>
               <div className="nd-inspector-actions">
-                <Button size="small" variant="secondary" disabled={busy === "pair"} onClick={() => void respondPairingRequest(false)}>拒绝</Button>
-                <Button size="small" variant="primary" disabled={busy === "pair"} onClick={() => void respondPairingRequest(true)}>接受配对</Button>
+                <Button size="small" variant="secondary" disabled={busy === "pair"} onClick={() => void respondPairingRequest(false)}>{t("拒绝")}</Button>
+                <Button size="small" variant="primary" disabled={busy === "pair"} onClick={() => void respondPairingRequest(true)}>{t("接受配对")}</Button>
               </div>
             </div>
           ) : pendingReceiveOffer ? (
-            <div className="nd-receive-well" aria-label="来件">
+            <div className="nd-receive-card" aria-label={t("来件")}>
               <strong className="text-body-2-medium text-text-primary">{pendingReceiveOffer.root_name}</strong>
               <p className="text-caption-1-medium text-text-secondary">
-                {pendingReceiveOffer.sender_device_name ?? "未知设备"} · {pendingReceiveOffer.file_count} 项 · {formatBytes(pendingReceiveOffer.total_bytes)}
+                {pendingReceiveOffer.sender_device_name ?? t("未知设备")} · {t("{count} 项", { count: pendingReceiveOffer.file_count })} · {formatBytes(pendingReceiveOffer.total_bytes)}
               </p>
               {pendingReceiveOffer.resume_summary && pendingReceiveOffer.resume_summary.received_bytes > 0 && (
                 <p className="text-caption-1-medium text-accent-500">
-                  可续传 {pendingReceiveOffer.resume_summary.resumable_file_count} 项
+                  {t("可续传 {count} 项", { count: pendingReceiveOffer.resume_summary.resumable_file_count })}
                 </p>
               )}
               {pendingReceiveOffer.files.length > 1 && (
@@ -346,49 +205,90 @@ export function TransferPanel() {
                 </ul>
               )}
               <div className="nd-inspector-actions">
-                <Button size="small" variant="secondary" disabled={busy === "receive"} onClick={() => void respondReceiveOffer(false)}>拒绝</Button>
-                <Button variant="primary" size="small" disabled={busy === "receive"} onClick={() => void respondReceiveOffer(true)}>接收</Button>
+                <Button size="small" variant="secondary" disabled={busy === "receive"} onClick={() => void respondReceiveOffer(false)}>{t("拒绝")}</Button>
+                <Button variant="primary" size="small" disabled={busy === "receive"} onClick={() => void respondReceiveOffer(true)}>{t("接收")}</Button>
               </div>
             </div>
-          ) : completed ? (
-            <div className="nd-receive-well" role="status">
-              <strong className="nd-success"><RiCheckLine aria-hidden /> 接收完成</strong>
-              <p className="text-caption-1-medium text-text-secondary">
-                {receiveReport ? `${receiveReport.files.length} 个文件` : receiveStatus ?? "已保存"}
-                {securityText ? ` · ${securityText}` : ""}
+          ) : active && progress ? (
+            <div className="nd-receive-card" role="status">
+              <div className="nd-inspector-subhead">
+                <span className="text-caption-1-semibold text-text-primary">{progress.message}</span>
+                <span className="nd-mono-num text-caption-1-medium text-text-secondary">{progress.percentLabel}</span>
+              </div>
+              <progress max={100} value={progress.progressPercent} aria-label={t("正在接收 · {percent}", { percent: progress.percentLabel })} />
+              <p className="truncate text-caption-1-medium text-text-tertiary" title={progress.currentFileLabel ?? undefined}>
+                {progress.bytesLabel}{progress.currentFileLabel ? ` · ${progress.currentFileLabel}` : ""}
               </p>
-              {resolvedPath && <Button size="small" onClick={() => void openPath(resolvedPath)}>打开文件</Button>}
+            </div>
+          ) : completed ? (
+            <div className="nd-receive-card" role="status">
+              <strong className="nd-success"><RiCheckLine aria-hidden /> {t("接收完成")}</strong>
+              <p className="text-caption-1-medium text-text-secondary">
+                {receiveReport ? t("{count} 个文件", { count: receiveReport.files.length }) : receiveStatus ?? t("已保存")}
+                {securityKey ? ` · ${t(securityKey)}` : ""}
+              </p>
+              {resolvedPath && <Button size="small" onClick={() => void openPath(resolvedPath)}>{t("打开文件")}</Button>}
             </div>
           ) : issue ? (
-            <div className="nd-receive-well" role="status">
+            <div className="nd-receive-card" role="status">
               <Chip color="orange">{status.message}</Chip>
               {progress?.adviceLabel && <p className="text-caption-1-medium text-text-secondary">{progress.adviceLabel}</p>}
             </div>
-          ) : receiveSession ? (
-            <div className="nd-receive-well nd-receive-well-idle">
-              <div className="flex items-center gap-1.5 text-caption-1-semibold text-text-primary">
-                <span className="nd-status-dot" data-state="active" aria-hidden />
-                <span>正在等待来件</span>
+          ) : (
+            <div className="nd-receive-idle">
+              <div className="nd-status-line">
+                <span className="nd-status-dot" data-state={receiveSession ? "active" : "idle"} aria-hidden />
+                <span>{t(receiveSession ? "等待来件" : "本机收件已关闭")}</span>
               </div>
-              {receiveDir && (
-                <p className="max-w-full truncate text-caption-1-medium text-text-tertiary" title={receiveDir}>
-                  保存至 {lastPathSegment(receiveDir)}
+              {receiveSession && receiveDir && (
+                <p className="truncate text-caption-1-medium text-text-tertiary" title={receiveDir}>
+                  {t("保存至 {dir}", { dir: lastPathSegment(receiveDir) })}
                 </p>
               )}
-              {receiveDir && (
-                <Button size="xs" variant="secondary" leadingIcon={RiFolderOpenLine} onClick={() => void openPath(receiveDir)}>
-                  打开接收目录
-                </Button>
-              )}
-            </div>
-          ) : (
-            <div className="nd-receive-well nd-receive-well-idle">
-              <p className="text-caption-1-medium text-text-secondary">本机收件未开启</p>
-              <Button size="small" variant="primary" disabled={startingOrStopping} onClick={() => void startReceive()}>
-                开启本机收件
-              </Button>
             </div>
           )}
+        </section>
+
+        <section className="nd-inspector-section" aria-label={t("设置")}>
+          <div className="nd-toggle-row">
+            <span className="nd-toggle-label">{t("自动复制文本")}</span>
+            <Switch
+              aria-label={t("自动复制文本")}
+              isSelected={autoCopyTextSnippets}
+              onChange={setTextSnippetAutoCopy}
+            />
+          </div>
+
+          <div className="nd-toggle-row">
+            <span className="nd-toggle-label">{t("按设备归档")}</span>
+            <Switch
+              aria-label={t("按设备归档")}
+              isSelected={snapshot?.organize_receive_by_device ?? false}
+              onChange={(checked) => void updateOrganizeByDevice(checked)}
+            />
+          </div>
+
+          <div className="grid gap-2 pt-1">
+            <div className="nd-inspector-subhead">
+              <span className="nd-inspector-kicker">{t("发送限速")}</span>
+              <span className="nd-mono-num text-caption-1-semibold text-text-primary">
+                {formatLimitLabel(limitKbps, t("不限"))}
+              </span>
+            </div>
+            <div className="nd-preset-row" role="group" aria-label={t("发送限速")}>
+              {THROTTLE_PRESETS.map((preset) => (
+                <button
+                  type="button"
+                  key={preset.kbps}
+                  className="nd-preset-btn"
+                  aria-pressed={limitKbps === preset.kbps}
+                  onClick={() => void saveSendLimit(preset.kbps)}
+                >
+                  {preset.kbps === 0 ? t(preset.label) : preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </section>
       </div>
     </aside>

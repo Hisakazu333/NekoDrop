@@ -8,11 +8,7 @@ import {
   RiDeleteBinLine,
   RiFingerprintLine
 } from "@remixicon/react";
-import { Avatar } from "@/ui/controls";
-import { Button } from "@/ui/controls";
-import { Chip } from "@/ui/controls";
-import { Counter } from "@/ui/controls";
-import { Input } from "@/ui/controls";
+import { Avatar, Button, Chip, Counter, Input } from "@/ui/controls";
 import { ScrollFade, useScrollFade } from "@/ui/scrollFade";
 import { useAppContext } from "../context/AppContext";
 import type { DeviceDto, TrustedDeviceDto } from "../types";
@@ -46,7 +42,8 @@ export function DevicesView() {
     setConnectionCodeOpen,
     setMode,
     sendFilesToDevice,
-    busy
+    busy,
+    t
   } = useAppContext();
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState("");
@@ -84,48 +81,27 @@ export function DevicesView() {
           <div className="flex items-center gap-2">
             <span className="truncate text-body-medium text-text-primary">{displayName}</span>
             <Chip variant="caption" color={trusted ? "lime" : "neutral"}>
-              {trusted ? "已配对" : "未配对"}
+              {t(trusted ? "已配对" : "未配对")}
             </Chip>
           </div>
           <div className="truncate text-caption-1-medium text-text-tertiary">
-            <span dir="ltr" className="font-mono">
-              {device.host}
-            </span>{" "}
-            · {device.platform}
+            <span dir="ltr" className="font-mono">{device.host}</span> · {device.platform}
             {device.public_key_fingerprint ? (
-              <>
-                {" "}
-                ·{" "}
-                <span dir="ltr" className="font-mono">
-                  {device.public_key_fingerprint.slice(0, 16)}…
-                </span>
-              </>
+              <> · <span dir="ltr" className="font-mono">{device.public_key_fingerprint.slice(0, 16)}…</span></>
             ) : null}
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="xs" onClick={() => aim(device.id)}>
-            选择
-          </Button>
+          <Button variant="secondary" size="xs" onClick={() => aim(device.id)}>{t("选择")}</Button>
           {trusted ? (
-            <Button
-              variant="primary"
-              size="xs"
-              leadingIcon={RiSendPlane2Line}
-              disabled={busy === "send"}
-              onClick={() => void sendFilesToDevice(device)}
-            >
-              发送
+            <Button variant="primary" size="xs" leadingIcon={RiSendPlane2Line} disabled={busy === "send"}
+              onClick={() => void sendFilesToDevice(device)}>
+              {t("发送")}
             </Button>
           ) : (
-            <Button
-              variant="primary"
-              size="xs"
-              leadingIcon={RiKey2Line}
-              disabled={busy === "pair"}
-              onClick={() => void requestPairing(device)}
-            >
-              配对
+            <Button variant="primary" size="xs" leadingIcon={RiKey2Line} disabled={busy === "pair"}
+              onClick={() => void requestPairing(device)}>
+              {t("配对")}
             </Button>
           )}
         </div>
@@ -161,7 +137,7 @@ export function DevicesView() {
           {renaming ? (
             <div className="flex flex-wrap items-center gap-2">
               <Input
-                aria-label="设备备注名称"
+                aria-label={t("设备备注名称")}
                 size="small"
                 maxLength={32}
                 placeholder={device.device_name}
@@ -169,19 +145,13 @@ export function DevicesView() {
                 onChange={setAliasDraft}
                 className="max-w-[220px]"
               />
-              <Button
-                variant="primary"
-                size="xs"
-                onClick={() =>
-                  void setTrustedDeviceAlias(device.device_id, aliasDraft).then(() =>
-                    setRenamingId(null)
-                  )
-                }
-              >
-                保存
+              <Button variant="primary" size="xs" onClick={() =>
+                void setTrustedDeviceAlias(device.device_id, aliasDraft).then(() => setRenamingId(null))
+              }>
+                {t("保存")}
               </Button>
               <Button variant="secondary" size="xs" onClick={() => setRenamingId(null)}>
-                取消
+                {t("取消")}
               </Button>
             </div>
           ) : (
@@ -194,11 +164,11 @@ export function DevicesView() {
                   </span>
                 )}
                 <Chip variant="caption" color={online ? "lime" : "neutral"}>
-                  {online ? "在线" : "离线"}
+                  {t(online ? "在线" : "离线")}
                 </Chip>
               </div>
               <div className="truncate text-caption-1-medium text-text-tertiary">
-                已配对 · 最近见到 {formatTime(device.last_seen_at_ms)} ·{" "}
+                {t("已配对")} · {t("最近见到")} {formatTime(device.last_seen_at_ms)} ·{" "}
                 <span dir="ltr" className="font-mono">
                   {device.public_key_fingerprint.slice(0, 16)}…
                 </span>
@@ -209,27 +179,15 @@ export function DevicesView() {
 
         {!renaming && (
           <div className="flex items-center gap-1.5">
-            <Button variant="secondary" size="xs" onClick={() => aim(device.device_id)}>
-              选择
+            <Button variant="secondary" size="xs" onClick={() => aim(device.device_id)}>{t("选择")}</Button>
+            <Button variant="secondary" size="xs" leadingIcon={RiEditLine} onClick={() => {
+              setRenamingId(device.device_id);
+              setAliasDraft(device.alias ?? "");
+            }}>
+              {t("备注")}
             </Button>
-            <Button
-              variant="secondary"
-              size="xs"
-              leadingIcon={RiEditLine}
-              onClick={() => {
-                setRenamingId(device.device_id);
-                setAliasDraft(device.alias ?? "");
-              }}
-            >
-              备注
-            </Button>
-            <Button
-              variant="danger"
-              size="xs"
-              leadingIcon={RiDeleteBinLine}
-              onClick={() => void forgetTrustedDevice(device)}
-            >
-              忘记
+            <Button variant="danger" size="xs" leadingIcon={RiDeleteBinLine} onClick={() => void forgetTrustedDevice(device)}>
+              {t("忘记")}
             </Button>
           </div>
         )}
@@ -239,80 +197,62 @@ export function DevicesView() {
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div
-        onScroll={scrollFade.onScroll}
-        className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-6 py-5"
-      >
-        {/* Header */}
+      <div onScroll={scrollFade.onScroll} className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto overscroll-contain px-6 py-5">
         <div className="flex flex-col gap-1">
-          <h2 className="text-title-2-medium text-text-primary">设备</h2>
+          <h2 className="text-title-2-medium text-text-primary">{t("设备")}</h2>
           <p className="text-body-2-regular text-text-secondary">
-            同一局域网内的 NekoDrop 会自动出现；配对后可走已认证加密会话并免确认接收
+            {t("同一局域网内的 NekoDrop 会自动出现；配对后可走已认证加密会话并免确认接收")}
           </p>
         </div>
 
-        {/* Local Identity Card */}
         <section className="flex flex-col gap-2.5 rounded-2xl border border-border-button-default bg-background-secondary-default p-4">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <RiMacbookLine className="size-4 text-foreground-icon-primary" aria-hidden />
               <span className="text-body-medium text-text-primary">
-                本机 · {snapshot?.device_name ?? "这台电脑"}
+                {t("本机 · {name}", { name: snapshot?.device_name ?? t("这台电脑") })}
               </span>
             </div>
-            <Chip variant="caption" color="blue">
-              {snapshot?.device_identity.platform ?? "Desktop"}
-            </Chip>
+            <Chip variant="caption" color="blue">{snapshot?.device_identity.platform ?? "Desktop"}</Chip>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-caption-1-medium text-text-secondary">
             <RiFingerprintLine className="size-4 shrink-0 text-foreground-icon-tertiary" aria-hidden />
-            <span>设备指纹：</span>
-            <code
-              dir="ltr"
-              className="rounded-md bg-background-tertiary-default px-2 py-0.5 font-mono text-caption-1-medium text-text-primary select-text"
-            >
+            <span>{t("设备指纹：")}</span>
+            <code dir="ltr" className="rounded-md bg-background-tertiary-default px-2 py-0.5 font-mono text-caption-1-medium text-text-primary select-text">
               {snapshot?.device_identity.public_key_fingerprint ?? "—"}
             </code>
           </div>
         </section>
 
-        {/* Nearby Devices */}
         <section className="flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
-            <span className="text-body-medium text-text-primary">附近设备</span>
-            <Counter color={nearbyDevices.length > 0 ? "primary" : "neutral"}>
-              {nearbyDevices.length}
-            </Counter>
+            <span className="text-body-medium text-text-primary">{t("附近设备")}</span>
+            <Counter color={nearbyDevices.length > 0 ? "primary" : "neutral"}>{nearbyDevices.length}</Counter>
           </div>
           <div className="overflow-hidden rounded-2xl border border-border-button-default bg-background-secondary-default">
             {nearbyDevices.length === 0 ? (
               <div className="p-4 text-body-2-regular text-text-tertiary">
-                还没有发现附近设备。确认对方也打开了 NekoDrop，且两台设备在同一网络。
+                {t("还没有发现附近设备。确认对方也打开了 NekoDrop，且两台设备在同一网络。")}
               </div>
             ) : (
-              <div className="divide-y divide-separator-border">
-                {nearbyDevices.map(nearbyRow)}
-              </div>
+              <div className="divide-y divide-separator-border">{nearbyDevices.map(nearbyRow)}</div>
             )}
           </div>
         </section>
 
-        {/* Trusted Devices */}
         <section className="flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
             <RiShieldCheckLine className="size-4 text-status-lime-text" aria-hidden />
-            <span className="text-body-medium text-text-primary">已配对设备</span>
+            <span className="text-body-medium text-text-primary">{t("已配对设备")}</span>
             <Counter>{trustedDevices.length}</Counter>
           </div>
           <div className="overflow-hidden rounded-2xl border border-border-button-default bg-background-secondary-default">
             {trustedDevices.length === 0 ? (
               <div className="p-4 text-body-2-regular text-text-tertiary">
-                尚未配对任何设备。配对后可校验对方长期公钥并启用可信接收。
+                {t("尚未配对任何设备。配对后可校验对方长期公钥并启用可信接收。")}
               </div>
             ) : (
-              <div className="divide-y divide-separator-border">
-                {trustedDevices.map(trustedRow)}
-              </div>
+              <div className="divide-y divide-separator-border">{trustedDevices.map(trustedRow)}</div>
             )}
           </div>
         </section>

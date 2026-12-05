@@ -1,5 +1,5 @@
-import { EN_DICT } from "./en";
-import { ZH_TW_DICT } from "./zhTW";
+import { EN_DICT } from "./en.ts";
+import { ZH_TW_DICT } from "./zhTW.ts";
 
 export type Locale = "zh-CN" | "zh-TW" | "en";
 

@@ -3,6 +3,7 @@ import { RiPlayLine, RiStopLine } from "@remixicon/react";
 import { Button } from "@/ui/controls";
 import { Input } from "@/ui/controls";
 import { invokeCommand } from "../tauri";
+import { useAppContext } from "../context/AppContext";
 
 interface TerminalSession {
   session_id: string;
@@ -24,6 +25,7 @@ interface RemoteTerminalPanelProps {
 }
 
 export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPanelProps) {
+  const { t } = useAppContext();
   const [session, setSession] = useState<TerminalSession | null>(null);
   const [input, setInput] = useState("");
   const [output, setOutput] = useState("");
@@ -151,12 +153,12 @@ export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPa
             {session ? `${session.shell_label} · ${session.cwd}` : `Shell · ${cwd}`}
           </div>
           <div className="text-caption-1-medium text-text-tertiary">
-            {session ? "已连接到目标设备" : "在目标设备上启动系统 shell"}
+            {t(session ? "已连接到目标设备" : "在目标设备上启动系统 shell")}
           </div>
         </div>
         {session ? (
           <Button variant="secondary" size="small" leadingIcon={RiStopLine} onClick={closeTerminal}>
-            关闭终端
+            {t("关闭终端")}
           </Button>
         ) : (
           <Button
@@ -166,7 +168,7 @@ export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPa
             disabled={starting}
             onClick={() => void startTerminal()}
           >
-            {starting ? "正在启动" : "启动终端"}
+            {t(starting ? "正在启动" : "启动终端")}
           </Button>
         )}
       </div>
@@ -175,15 +177,15 @@ export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPa
         aria-live="polite"
         className="my-3 min-h-0 flex-1 overflow-auto rounded-xl border border-border-button-default bg-background-secondary-default p-4 font-mono text-caption-1-medium leading-5 text-text-primary whitespace-pre-wrap break-words"
       >
-        {output || (session ? "等待 shell 输出…" : "终端输出会显示在这里")}
+        {output || t(session ? "等待 shell 输出…" : "终端输出会显示在这里")}
       </pre>
       <form className="flex items-end gap-2" onSubmit={(event) => void sendInput(event)}>
         <Input
-          aria-label="终端命令"
+          aria-label={t("运行")}
           size="small"
           value={input}
           onChange={setInput}
-          placeholder={session ? "输入命令并按 Enter" : "启动终端后输入命令"}
+          placeholder={t(session ? "输入命令并按 Enter" : "启动终端后输入命令")}
           disabled={!session || sending}
           className="min-w-0 flex-1"
           dir="auto"
@@ -195,7 +197,7 @@ export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPa
           leadingIcon={RiPlayLine}
           disabled={!session || sending || !input.trim()}
         >
-          运行
+          {t("运行")}
         </Button>
       </form>
     </div>

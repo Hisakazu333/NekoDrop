@@ -57,6 +57,7 @@
   --nd-active: #ffffff;
   --nd-line: rgba(199, 200, 203, 0.72);
   --nd-line-soft: rgba(199, 200, 203, 0.45);
+  --nd-line-strong: rgba(17, 18, 22, 0.18);
   --nd-shadow-card: 0 2px 10px rgba(0, 0, 0, 0.05);
   --nd-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.07);
   --nd-text: #111216;
@@ -103,6 +104,7 @@
     --nd-active: #2e3440;
     --nd-line: rgba(255, 255, 255, 0.1);
     --nd-line-soft: rgba(255, 255, 255, 0.07);
+    --nd-line-strong: rgba(255, 255, 255, 0.16);
     --nd-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.42);
     --nd-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.35);
     --nd-text: #f5f5f7;
@@ -143,6 +145,7 @@
   --nd-active: #2e3440;
   --nd-line: rgba(255, 255, 255, 0.1);
   --nd-line-soft: rgba(255, 255, 255, 0.07);
+  --nd-line-strong: rgba(255, 255, 255, 0.16);
   --nd-shadow-card: 0 8px 24px rgba(0, 0, 0, 0.42);
   --nd-shadow-pill: 0 1px 2px rgba(0, 0, 0, 0.35);
   --nd-text: #f5f5f7;
