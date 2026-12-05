@@ -26,8 +26,8 @@ impl AuthenticatedSession {
     pub fn connect_initiator<S, V>(
         stream: &mut (impl Read + Write),
         local_identity: &DeviceIdentity,
-        sign_binding: S,
-        verify_peer: V,
+        mut sign_binding: S,
+        mut verify_peer: V,
     ) -> Result<Self, String>
     where
         S: FnMut(SessionIdentityBinding) -> Result<SignedSessionIdentityBinding, String>,
@@ -69,8 +69,8 @@ impl AuthenticatedSession {
     pub fn accept_responder<S, V>(
         stream: &mut (impl Read + Write),
         local_identity: &DeviceIdentity,
-        sign_binding: S,
-        verify_peer: V,
+        mut sign_binding: S,
+        mut verify_peer: V,
     ) -> Result<(Self, DeviceIdentity), String>
     where
         S: FnMut(SessionIdentityBinding) -> Result<SignedSessionIdentityBinding, String>,

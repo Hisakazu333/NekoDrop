@@ -8,9 +8,9 @@ import {
   RiFolderAddLine,
   RiRefreshLine
 } from "@remixicon/react";
-import { Button } from "@/components/base/buttons/button";
-import { IconButton } from "@/components/base/buttons/icon-button";
-import { Input } from "@/components/base/input/input";
+import { Button } from "@/ui/controls";
+import { IconButton } from "@/ui/controls";
+import { Input } from "@/ui/controls";
 import { invokeCommand } from "../tauri";
 
 interface SelectedEntry {
@@ -185,10 +185,10 @@ export function RemoteFileToolbar({
             value={nameDraft}
             onChange={setNameDraft}
             placeholder={editMode === "create" ? "目录名称" : "新名称"}
-            isDisabled={isDisabled}
+            disabled={isDisabled}
             autoFocus
             className="min-w-0 flex-1"
-            inputDir="auto"
+            dir="auto"
           />
           <IconButton
             aria-label={editMode === "create" ? "创建目录" : "保存名称"}

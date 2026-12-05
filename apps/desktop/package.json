@@ -12,14 +12,10 @@
     "tauri:build": "tauri build"
   },
   "dependencies": {
-    "@internationalized/date": "^3.12.4",
     "@remixicon/react": "^4.9.0",
     "@tauri-apps/api": "^2.0.0",
-    "motion": "^12.43.0",
     "react": "^19.0.0",
-    "react-aria-components": "^1.23.0",
-    "react-dom": "^19.0.0",
-    "tailwind-merge": "^3.7.3"
+    "react-dom": "^19.0.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",

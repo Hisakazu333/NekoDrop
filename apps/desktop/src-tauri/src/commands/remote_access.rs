@@ -6,6 +6,7 @@ use crate::remote_access::{
     AuthenticatedSession, DirectoryEntryKind, RemoteAccessRequest, RemoteAccessResponse,
     TerminalOutputChunk, REMOTE_ACCESS_PORT,
 };
+use nekolink_protocol::MessageKind;
 use serde::Serialize;
 
 const REMOTE_ACCESS_CONNECT_TIMEOUT: Duration = Duration::from_secs(5);

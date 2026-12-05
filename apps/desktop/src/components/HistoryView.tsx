@@ -9,14 +9,14 @@ import {
   RiDeleteBinLine,
   RiSearchLine
 } from "@remixicon/react";
-import { Button } from "@/components/base/buttons/button";
-import { IconButton } from "@/components/base/buttons/icon-button";
-import { Chip, type ChipColor } from "@/components/base/badges/chip";
-import { Input } from "@/components/base/input/input";
+import { Button } from "@/ui/controls";
+import { IconButton } from "@/ui/controls";
+import { Chip, type ChipColor } from "@/ui/controls";
+import { Input } from "@/ui/controls";
 import {
   SegmentedControl,
   SegmentedControlItem
-} from "@/components/base/segmented-control/segmented-control";
+} from "@/ui/controls";
 import {
   Table,
   TableHeader,
@@ -24,8 +24,8 @@ import {
   TableBody,
   TableRow,
   TableCell
-} from "@/components/base/table/table";
-import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
+} from "@/ui/table";
+import { ScrollFade, useScrollFade } from "@/ui/scrollFade";
 import { useAppContext } from "../context/AppContext";
 import { formatBytes } from "../transferProgress";
 import { copyTextToClipboard } from "../context/helpers";
@@ -52,7 +52,7 @@ function formatTime(ms: number | null | undefined) {
 }
 
 /**
- * 传输历史页（BoardUI 统计卡片 + SegmentedControl + Input 搜索 + React Aria Table）。
+ * 传输历史页。
  */
 export function HistoryView() {
   const {
@@ -165,7 +165,7 @@ export function HistoryView() {
             <SegmentedControlItem id="receive">接收</SegmentedControlItem>
           </SegmentedControl>
 
-          {transfers.length > 3 && (
+          {transfers.length > 0 && (
             <Input
               aria-label="搜索历史记录"
               size="small"
@@ -174,7 +174,7 @@ export function HistoryView() {
               placeholder="搜索名称 / 对方 / 状态…"
               value={query}
               onChange={setQuery}
-              className="max-w-[240px] flex-1"
+              className="history-search max-w-[240px] flex-1"
             />
           )}
 
@@ -191,7 +191,7 @@ export function HistoryView() {
           )}
         </div>
 
-        {/* BoardUI Table */}
+
         <div className="overflow-hidden rounded-2xl border border-border-button-default bg-background-secondary-default">
           {visible.length === 0 ? (
             <div className="p-6 text-center text-body-2-regular text-text-tertiary">
@@ -200,7 +200,7 @@ export function HistoryView() {
           ) : (
             <Table aria-label="传输历史记录" size="sm">
               <TableHeader>
-                <TableColumn isRowHeader>名称</TableColumn>
+                <TableColumn>名称</TableColumn>
                 <TableColumn>对方</TableColumn>
                 <TableColumn>大小</TableColumn>
                 <TableColumn>状态</TableColumn>

@@ -8,12 +8,12 @@ import {
   RiDeleteBinLine,
   RiFingerprintLine
 } from "@remixicon/react";
-import { Avatar } from "@/components/base/avatar/avatar";
-import { Button } from "@/components/base/buttons/button";
-import { Chip } from "@/components/base/badges/chip";
-import { Counter } from "@/components/base/badges/counter";
-import { Input } from "@/components/base/input/input";
-import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
+import { Avatar } from "@/ui/controls";
+import { Button } from "@/ui/controls";
+import { Chip } from "@/ui/controls";
+import { Counter } from "@/ui/controls";
+import { Input } from "@/ui/controls";
+import { ScrollFade, useScrollFade } from "@/ui/scrollFade";
 import { useAppContext } from "../context/AppContext";
 import type { DeviceDto, TrustedDeviceDto } from "../types";
 
@@ -32,7 +32,7 @@ function formatTime(ms: number | null | undefined) {
 }
 
 /**
- * 设备管理页（BoardUI 语义化卡片 + Avatar + Button + Input）。
+ * 设备管理页。
  */
 export function DevicesView() {
   const {

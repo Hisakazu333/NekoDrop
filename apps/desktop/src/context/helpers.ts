@@ -5,7 +5,7 @@ export type BusyMode =
 
 export type ComposerMode = "overview" | "home" | "send" | "receive" | "devices" | "transfers" | "remote" | "settings";
 export type AppearanceMode = "light" | "dark";
-export type ReceivePolicyMode = "always_ask" | "block_all";
+export type ReceivePolicyMode = "always_ask" | "auto_accept_trusted" | "block_all";
 
 export type TransferMetrics = {
   speedBytesPerSecond: number | null;
@@ -103,7 +103,7 @@ export function errorMessage(error: unknown): string {
 }
 
 export function normalizeReceivePolicy(policy: string): ReceivePolicyMode {
-  return policy === "block_all" ? "block_all" : "always_ask";
+  return policy === "block_all" || policy === "auto_accept_trusted" ? policy : "always_ask";
 }
 
 export function portFromBindAddr(addr: string): number | null {

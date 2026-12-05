@@ -1,21 +1,5 @@
-@import "../styles/globals.css";
-
-/* Ensure Tailwind v4 scans both BoardUI source components and desktop src */
-@source "../components";
-@source "../utils";
-@source "./";
-
-/* Tauri desktop titlebar drag region */
-.tauri-drag-region {
-  -webkit-app-region: drag;
-}
-
-.tauri-no-drag {
-  -webkit-app-region: no-drag;
-}
-
-/* Subtle scrollbars inside desktop panels */
-* {
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-border-button-default) transparent;
-}
+@import "tailwindcss";
+@import "./styles/theme.css";
+@import "./styles/controls.css";
+@import "./styles/workspace.css";
+@import "./styles/transfer.css";

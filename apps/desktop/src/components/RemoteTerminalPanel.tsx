@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { RiPlayLine, RiStopLine } from "@remixicon/react";
-import { Button } from "@/components/base/buttons/button";
-import { Input } from "@/components/base/input/input";
+import { Button } from "@/ui/controls";
+import { Input } from "@/ui/controls";
 import { invokeCommand } from "../tauri";
 
 interface TerminalSession {
@@ -184,9 +184,9 @@ export function RemoteTerminalPanel({ deviceId, cwd, onError }: RemoteTerminalPa
           value={input}
           onChange={setInput}
           placeholder={session ? "输入命令并按 Enter" : "启动终端后输入命令"}
-          isDisabled={!session || sending}
+          disabled={!session || sending}
           className="min-w-0 flex-1"
-          inputDir="auto"
+          dir="auto"
         />
         <Button
           type="submit"

@@ -4,9 +4,10 @@ import { test } from "node:test";
 
 const helpersSource = readFileSync(new URL("../src/context/helpers.ts", import.meta.url), "utf8");
 const contextSource = readFileSync(new URL("../src/context/AppContext.tsx", import.meta.url), "utf8");
-const sidebarSource = readFileSync(new URL("../src/components/HomeView.tsx", import.meta.url), "utf8");
+const sidebarSource = readFileSync(new URL("../src/components/Rail.tsx", import.meta.url), "utf8");
 const dragDropSource = readFileSync(new URL("../src/dragDrop.ts", import.meta.url), "utf8");
-const receiveRust = readFileSync(new URL("../src-tauri/src/commands/receive.rs", import.meta.url), "utf8");
+const receiveRust = readFileSync(new URL("../src-tauri/src/commands/receive_storage.rs", import.meta.url), "utf8");
+const sendDomain = readFileSync(new URL("../src/context/send.ts", import.meta.url), "utf8");
 const settingsRust = readFileSync(new URL("../src-tauri/src/commands/settings.rs", import.meta.url), "utf8");
 
 test("drag-to-device drop targeting is wired", () => {
@@ -19,9 +20,9 @@ test("drag-to-device drop targeting is wired", () => {
   // 命中后走 dispatchSend 直发（复用忙线入队语义）
   assert.match(contextSource, /deviceIdAtDropPosition\(position, ratio\)/);
   assert.match(contextSource, /sendDroppedPathsTo/);
-  assert.match(contextSource, /async function dispatchSend/);
+  assert.match(sendDomain, /await dispatchSend\("device", device\.id, payload\.join/);
   // 侧栏行带命中属性 + 拖拽高亮
-  assert.match(sidebarSource, /data-device-drop-id=\{row\.id\}/);
+  assert.match(sidebarSource, /data-device-drop-id=\{device\.id\}/);
   assert.match(sidebarSource, /is-drop-hint/);
   assert.match(sidebarSource, /松手即发/);
 });

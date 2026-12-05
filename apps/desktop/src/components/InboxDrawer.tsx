@@ -1,10 +1,10 @@
-import React from "react";
+import { useEffect, useRef } from "react";
 import { RiInboxArchiveLine, RiPlugLine, RiFolderZipLine } from "@remixicon/react";
-import { Button } from "@/components/base/buttons/button";
-import { CloseButton } from "@/components/base/buttons/close-button";
-import { Chip } from "@/components/base/badges/chip";
-import { Counter } from "@/components/base/badges/counter";
-import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
+import { Button } from "@/ui/controls";
+import { CloseButton } from "@/ui/controls";
+import { Chip } from "@/ui/controls";
+import { Counter } from "@/ui/controls";
+import { ScrollFade, useScrollFade } from "@/ui/scrollFade";
 import { useAppContext } from "../context/AppContext";
 import { bundleStatusLabel, isPendingInboxBundle } from "../bundleState";
 import { formatBytes } from "../transferProgress";
@@ -15,7 +15,7 @@ interface InboxDrawerProps {
 }
 
 /**
- * 收件箱抽屉（BoardUI 语义化浮层 + ScrollFade + Button + Chip）。
+ * 收件箱抽屉。
  * 集中处理 Local Bridge 待确认请求与收到的 Agent 资料包。
  */
 export function InboxDrawer({ isOpen, onClose }: InboxDrawerProps) {
@@ -29,25 +29,24 @@ export function InboxDrawer({ isOpen, onClose }: InboxDrawerProps) {
     busy
   } = useAppContext();
   const scrollFade = useScrollFade();
-
-  if (!isOpen) return null;
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (isOpen && !element.open) element.showModal();
+    if (!isOpen && element.open) element.close();
+  }, [isOpen]);
 
   const pendingBundles = stagedBundles.filter(isPendingInboxBundle);
   const historyBundles = stagedBundles.filter((bundle) => !isPendingInboxBundle(bundle)).slice(0, 5);
 
   return (
-    <div className="fixed inset-0 z-50 flex justify-end">
-      {/* Backdrop */}
-      <div
-        role="presentation"
-        onClick={onClose}
-        className="absolute inset-0 bg-background-full/60 backdrop-blur-xs"
-      />
-
-      {/* Drawer panel */}
+    <dialog ref={dialog} className="nd-inbox-dialog" aria-label="收件箱"
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <aside
         aria-label="收件箱"
-        className="relative z-10 flex h-full w-full max-w-[420px] flex-col rounded-s-3xl border-s border-border-button-default bg-background-primary-default shadow-dropdown"
+        className="flex h-full min-w-0 flex-col"
       >
         <div className="flex shrink-0 items-center justify-between gap-2 border-b border-separator-border px-5 py-4">
           <div className="flex items-center gap-2">
@@ -226,6 +225,6 @@ export function InboxDrawer({ isOpen, onClose }: InboxDrawerProps) {
           <ScrollFade progress={scrollFade.progress} />
         </div>
       </aside>
-    </div>
+    </dialog>
   );
 }

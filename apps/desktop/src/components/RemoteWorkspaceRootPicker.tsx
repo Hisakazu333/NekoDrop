@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { RiFolderOpenLine } from "@remixicon/react";
-import { Button } from "@/components/base/buttons/button";
-import { Input } from "@/components/base/input/input";
+import { Button } from "@/ui/controls";
+import { Input } from "@/ui/controls";
 import { invokeCommand } from "../tauri";
 
 interface WorkspaceRoot {
@@ -80,10 +80,10 @@ export function RemoteWorkspaceRootPicker({
         value={draft}
         onChange={setDraft}
         placeholder={rootPath}
-        isDisabled={saving}
+        disabled={saving}
         autoFocus
         className="min-w-[200px] flex-1"
-        inputDir="auto"
+        dir="auto"
       />
       <Button type="submit" variant="primary" size="small" disabled={saving || !draft.trim() || draft.trim() === rootPath}>
         {saving ? "切换中" : "应用"}

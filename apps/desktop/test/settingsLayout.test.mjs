@@ -9,20 +9,18 @@ const settingsSource = readFileSync(new URL("../src/components/SettingsView.tsx"
 const sendSource = readFileSync(new URL("../src/components/HomeView.tsx", import.meta.url), "utf8");
 const composerSource = readFileSync(new URL("../src/context/composer.ts", import.meta.url), "utf8");
 const bridgeSource = readFileSync(new URL("../src/context/bridge.ts", import.meta.url), "utf8");
-const stylesSource = readFileSync(new URL("../src/styles.css", import.meta.url), "utf8");
+const stylesSource = readFileSync(new URL("../src/styles/controls.css", import.meta.url), "utf8");
 const helpersSource = readFileSync(new URL("../src/context/helpers.ts", import.meta.url), "utf8");
 
-test("receive policy segment columns match the visible policy options", () => {
-  const optionsBlock = settingsSource.match(/const RECEIVE_POLICY_OPTIONS[\s\S]+?\]\s*(?:as const)?;/);
-  assert.ok(optionsBlock, "RECEIVE_POLICY_OPTIONS should exist");
-  const optionCount = [...optionsBlock[0].matchAll(/value:\s*"[^"]+"/g)].length;
-
-  const segmentRule = stylesSource.match(/\.policy-segment\s*\{[\s\S]+?\}/);
-  assert.ok(segmentRule, ".policy-segment rule should exist");
-  const repeat = segmentRule[0].match(/grid-template-columns:\s*repeat\((\d+),/);
-  assert.ok(repeat, ".policy-segment should use an explicit repeat column count");
-
-  assert.equal(Number(repeat[1]), optionCount);
+test("receive policy presents all supported options in the native segmented group", async () => {
+  const { normalizeReceivePolicy } = await import("../src/context/helpers.ts");
+  const segment = settingsSource.match(/aria-label="接收策略"[\s\S]*?<\/SegmentedControl>/)?.[0];
+  assert.ok(segment, "there should be a receive policy control");
+  const policies = [...segment.matchAll(/<SegmentedControlItem id="([^"]+)">/g)].map((match) => match[1]);
+  assert.deepEqual(policies, ["always_ask", "auto_accept_trusted", "block_all"]);
+  for (const policy of policies) assert.equal(normalizeReceivePolicy(policy), policy);
+  assert.match(segment, /updateReceivePolicy\(next\)/);
+  assert.match(stylesSource, /\.nd-segments\s*\{[^}]*display: inline-flex/);
 });
 
 test("inbox allow/deny actions carry distinct semantics", () => {

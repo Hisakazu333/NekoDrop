@@ -208,7 +208,7 @@ fn native_shell_command() -> Command {
 
 #[cfg(not(windows))]
 fn native_shell_command() -> Command {
-    let shell = env::var_os("SHELL")
+    let shell = std::env::var_os("SHELL")
         .filter(|shell| !shell.is_empty())
         .map(PathBuf::from)
         .filter(|shell| shell.is_file())

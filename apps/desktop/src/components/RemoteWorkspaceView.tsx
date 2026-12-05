@@ -7,10 +7,10 @@ import {
   RiShieldCheckLine,
   RiTerminalBoxLine
 } from "@remixicon/react";
-import { Button } from "@/components/base/buttons/button";
-import { Select, SelectItem } from "@/components/base/select/select";
-import { Textarea } from "@/components/base/textarea/textarea";
-import { cx } from "@/utils/cx";
+import { Button } from "@/ui/controls";
+import { Select, SelectItem } from "@/ui/controls";
+import { Textarea } from "@/ui/controls";
+import { cx } from "@/ui/controls";
 import { useAppContext } from "../context/AppContext";
 import { invokeCommand } from "../tauri";
 import { RemoteFileToolbar } from "./RemoteFileToolbar";

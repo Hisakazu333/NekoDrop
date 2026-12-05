@@ -6,20 +6,20 @@ import {
   RiDownloadCloud2Line,
   RiShieldCheckLine
 } from "@remixicon/react";
-import { Button, ButtonLink } from "@/components/base/buttons/button";
-import { Chip } from "@/components/base/badges/chip";
-import { Input } from "@/components/base/input/input";
+import { Button, ButtonLink } from "@/ui/controls";
+import { Chip } from "@/ui/controls";
+import { Input } from "@/ui/controls";
 import {
   SegmentedControl,
   SegmentedControlItem
-} from "@/components/base/segmented-control/segmented-control";
-import { Switch } from "@/components/base/switch/switch";
-import { ScrollFade, useScrollFade } from "@/components/foundations/scroll-fade/scroll-fade";
+} from "@/ui/controls";
+import { Switch } from "@/ui/controls";
+import { ScrollFade, useScrollFade } from "@/ui/scrollFade";
 import { useAppContext } from "../context/AppContext";
 import { copyTextToClipboard } from "../context/helpers";
 
 /**
- * 设置页（BoardUI 语义化表单卡片 + SegmentedControl + Switch + Input + Button）。
+ * 设置页。
  */
 export function SettingsView() {
   const {
@@ -262,17 +262,18 @@ export function SettingsView() {
               </div>
               <div id="receive-policy">
                 <SegmentedControl
-                  aria-label="未配对设备接收策略"
+                  aria-label="接收策略"
                   selectedKeys={[receivePolicy]}
                   isDisabled={busy === "receive-policy"}
                   onSelectionChange={(keys) => {
                     const next = Array.from(keys)[0];
-                    if (next === "always_ask" || next === "block_all") {
+                    if (next === "always_ask" || next === "auto_accept_trusted" || next === "block_all") {
                       void updateReceivePolicy(next);
                     }
                   }}
                 >
                   <SegmentedControlItem id="always_ask">每次询问</SegmentedControlItem>
+                  <SegmentedControlItem id="auto_accept_trusted">信任设备自动接收</SegmentedControlItem>
                   <SegmentedControlItem id="block_all">全部拒绝</SegmentedControlItem>
                 </SegmentedControl>
               </div>
@@ -313,7 +314,7 @@ export function SettingsView() {
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="min-w-0">
                 <div className="text-body-2-medium text-text-primary">外观主题</div>
-                <div className="text-caption-1-medium text-text-tertiary">使用 BoardUI 语义深浅色系统</div>
+                <div className="text-caption-1-medium text-text-tertiary">切换整个客户端的配色</div>
               </div>
               <SegmentedControl
                 aria-label="外观主题"
