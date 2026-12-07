@@ -1,5 +1,9 @@
 # NekoLattice
 
+<p align="center">
+  <img src="docs/assets/nekolattice-logo.webp" alt="NekoLattice" width="420" />
+</p>
+
 **Languages:** [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
 **Open-source infrastructure for cross-device communication and personal distributed computing, for people and AI agents.**
