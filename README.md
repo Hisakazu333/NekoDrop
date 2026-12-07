@@ -11,7 +11,7 @@ NekoDrop 是 **NekoLink 通用设备通信技术底座的独立桌面实现**，
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)](#平台支持)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[下载](#下载与安装) · [核心能力](#核心能力) · [全景架构](#全景架构) · [Agent 接入](#agent-与应用接入) · [长期愿景](#长期愿景personal-computing-fabric) · [技术路线](#技术路线) · [开发文档](#开发与文档) · [更新日志](CHANGELOG.md)
+[下载](#下载与安装) · [核心能力](#核心能力) · [全景架构](#全景架构) · [Agent 接入](#agent-与应用接入) · [长期愿景](#长期愿景personal-computing-fabric) · [技术路线](#技术路线) · [开发文档](#开发与文档) · [参与贡献](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
 
 > [!WARNING]
 > **安全公告 / Security notice (2026-12-08)**
@@ -342,7 +342,15 @@ NekoDrop 不要求云盘账号，不在中心服务器保存用户传输文件�
 
 发现缺陷请提交 [Issues](https://github.com/Hisakazu333/NekoDrop/issues)，提供版本、操作系统、复现步骤和脱敏日志；不要上传私钥、令牌或未经脱敏的个人数据。涉及未公开安全漏洞时，优先联系维护者，避免公开可直接利用的细节。
 
-贡献前阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [AGENTS.md](AGENTS.md)。日常开发使用 `develop`，通过 PR 合并到受保护的 `main`。欢迎贡献协议测试、网络兼容性验证、Adapter 样例、移动端接入和安全改进。
+### 参与开源贡献 / Contributing
+
+NekoDrop 欢迎公开 Issue、Fork 和 Pull Request，也欢迎长期参与协议、网络、Rust 系统工程、跨设备应用与测试的开发者。参与为自愿、无薪的开源合作，不要求全职，不授予核心仓库写入或发布权限。
+
+- 从 [good first issue](https://github.com/Hisakazu333/NekoDrop/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) 或 [help wanted](https://github.com/Hisakazu333/NekoDrop/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) 选择任务；较大的设计先开 Issue 讨论。
+- Fork 仓库，从上游 `develop` 创建主题分支，向 `develop` 提交 PR。请先读 [贡献指南](CONTRIBUTING.md) 与 [工程约定](AGENTS.md)。
+- 所有上游 PR 的最终合并、版本发布及权限管理仅由仓库所有者 [@Hisakazu333](https://github.com/Hisakazu333) 负责。参见 [治理规则](GOVERNANCE.md)；安全问题按 [安全报告流程](SECURITY.md) 私下提交。
+
+External contributions are welcome via forks and pull requests to `develop`. This is voluntary, unpaid open-source collaboration. Only the repository owner, @Hisakazu333, may merge upstream pull requests or publish official releases.
 
 ## 许可
 
