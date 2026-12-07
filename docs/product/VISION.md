@@ -1,4 +1,4 @@
-# NekoLink Vision — Personal Computing Fabric
+# NekoLattice Vision — Personal Computing Fabric
 
 > 本文是长期技术愿景和候选能力设计，不是当前实现说明或交付承诺。现有能力见 [STATUS.md](STATUS.md)，阶段计划见 [ROADMAP.md](ROADMAP.md)。
 
@@ -6,15 +6,15 @@
 
 个人设备各有优势：手机便于随身交互，笔记本适合日常工作，工作站提供算力，NAS 提供存储。今天用户通常需要亲自搬运文件、切换设备和应用、维护不同的工作状态。
 
-NekoLink 的长期目标是将这些设备组成用户掌控的个人分布式计算环境（Personal Computing Fabric）。不是让所有设备成为一个操作系统，而是让分散的资源能够在统一身份、授权、状态与通信契约下协作。设备无需永久在线；资源共享不等于开放整台设备。
+NekoLattice Core 的长期目标是将这些设备组成用户掌控的个人分布式计算环境（Personal Computing Fabric）。不是让所有设备成为一个操作系统，而是让分散的资源能够在统一身份、授权、状态与通信契约下协作。设备无需永久在线；资源共享不等于开放整台设备。
 
-- NekoLink：通用通信、资源与操作契约。
-- NekoDrop：独立桌面传输产品、设备管理、远程工作区及能力管理入口。
+- NekoLattice Core：通用通信、资源与操作契约。
+- NekoLattice：独立桌面传输产品、设备管理、远程工作区及能力管理入口。
 - NekoPapa：桌面 AI Agent，负责理解任务、规划和工具调用。
 - NekoBuddy：移动端学习、陪伴与个人设备交互入口。
 - 第三方应用：通过开放适配契约使用获准的资源和操作能力。
 
-AI 不是这个网络的必选依赖。普通用户、开发者和自动化程序也可以直接使用相同能力。NekoLink 不负责模型推理、长期记忆或上层业务数据的解释。
+AI 不是这个网络的必选依赖。普通用户、开发者和自动化程序也可以直接使用相同能力。NekoLattice Core 不负责模型推理、长期记忆或上层业务数据的解释。
 
 ## 2. 候选产品能力
 
@@ -46,7 +46,7 @@ AI 不是这个网络的必选依赖。普通用户、开发者和自动化程�
 ```mermaid
 flowchart TD
     subgraph P["产品与调用方"]
-        ND["NekoDrop"]
+        ND["NekoLattice"]
         NP["NekoPapa"]
         NB["NekoBuddy"]
         APP["第三方应用 / CLI"]
@@ -58,7 +58,7 @@ flowchart TD
     POL --> DATA["数据层：文件 / Bundle / 搜索 / 备份"]
     POL --> EXEC["操作层：工具 / 任务 / 资源调用"]
     POL --> EVT["事件层：状态 / 通知 / 自动化"]
-    DATA --> CORE["NekoLink：身份 / 会话 / 消息 / Transport"]
+    DATA --> CORE["NekoLattice Core：身份 / 会话 / 消息 / Transport"]
     EXEC --> CORE
     EVT --> CORE
     CORE --> DESK["桌面节点"]

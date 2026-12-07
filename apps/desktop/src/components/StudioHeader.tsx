@@ -50,7 +50,7 @@ export function StudioHeader({
   return (
     <header className="nd-toolbar tauri-drag-region">
       <div className="nd-brand">
-        <strong>NekoDrop</strong>
+        <strong>NekoLattice</strong>
       </div>
 
       <div ref={extMenuRef} className="nd-ext-anchor tauri-no-drag">
@@ -144,7 +144,7 @@ export function StudioHeader({
                 <small>{t("收件策略、跨网通道与 Local Bridge")}</small>
               </span>
             </button>
-            <div className="nd-ext-popover-foot">{t("后续 NekoLink 模块在此槽位注册接入")}</div>
+            <div className="nd-ext-popover-foot">{t("后续 NekoLattice Core 模块在此槽位注册接入")}</div>
           </div>
         )}
       </div>

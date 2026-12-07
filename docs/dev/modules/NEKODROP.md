@@ -1,27 +1,27 @@
-# NekoDrop 产品层
+# NekoLattice 产品层
 
-NekoDrop 是 NekoLink 的第一个落地产品。
+NekoLattice 是 NekoLattice Core 的第一个落地产品。
 
 它的职责是把“个人设备可信网络”先落到一个用户能理解、能真实使用的场景：Mac、Windows、手机之间稳定传文件。
 
 ## 1. 产品定位
 
 ```text
-NekoDrop
+NekoLattice
   = 跨设备文件互传产品
-  + NekoLink 的第一个真实使用场景
+  + NekoLattice Core 的第一个真实使用场景
 ```
 
-NekoDrop 不等于 NekoLink。
+NekoLattice 不等于 NekoLattice Core。
 
-NekoDrop 不应该承载所有生态功能，也不应该把 OpenNeko Agent、NekoState、手机控制电脑等能力全部塞进文件互传 UI。
+NekoLattice 不应该承载所有生态功能，也不应该把 OpenNeko Agent、NekoState、手机控制电脑等能力全部塞进文件互传 UI。
 
 ## 2. 主流程
 
 正确主流程：
 
 ```text
-打开 NekoDrop
+打开 NekoLattice
   -> 自动发现附近设备
   -> 选择文件或拖入文件
   -> 选择目标设备
@@ -102,7 +102,7 @@ NekoDrop 不应该承载所有生态功能，也不应该把 OpenNeko Agent、Ne
 
 ## 5. 推荐页面结构
 
-短期 NekoDrop 桌面端建议保留一个工作台，不继续扩散多页面。
+短期 NekoLattice 桌面端建议保留一个工作台，不继续扩散多页面。
 
 ```text
 工作台
@@ -136,13 +136,13 @@ Agent 工作空间
   跨设备任务、Agent 执行、文件流
 
 世界
-  NekoDrop、NekoState、设备网络、玩法能力
+  NekoLattice、NekoState、设备网络、玩法能力
 
 我的
   身份、安全、设备、设置
 ```
 
-NekoDrop 自己不要提前做成复杂生态页面。
+NekoLattice 自己不要提前做成复杂生态页面。
 
 ## 6. 发送模块
 
@@ -265,9 +265,9 @@ unsupported capability
   对方版本太旧，不支持此功能。
 ```
 
-## 11. NekoDrop 与 NekoLink 的接口
+## 11. NekoLattice 与 NekoLattice Core 的接口
 
-NekoDrop 应该只调用 NekoLink 暴露的能力：
+NekoLattice 应该只调用 NekoLattice Core 暴露的能力：
 
 ```text
 list_devices()
@@ -281,7 +281,7 @@ close_transfer()
 
 不要在 UI 里解析协议细节。
 
-不要在 NekoDrop service 里硬编码未来 Agent / state message。
+不要在 NekoLattice service 里硬编码未来 Agent / state message。
 
 ## 12. V1.0 验收标准
 

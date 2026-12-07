@@ -1,9 +1,9 @@
-# NekoDrop Architecture
+# NekoLattice Architecture
 
 This document is the map for the current repository. For feature status, use
 [STATUS.md](../product/STATUS.md). For contribution boundaries, use [MODULES.md](MODULES.md).
 
-NekoDrop is the desktop product. NekoLink is the protocol layer being grown
+NekoLattice is the desktop product. NekoLattice Core is the protocol layer being grown
 inside this repository until it has more than one stable integration target.
 
 ## Current Shape
@@ -42,7 +42,7 @@ desktop UI
 ```
 
 `nekolink-protocol` must stay free of Tauri, React, sockets, local filesystem
-rules, and NekoDrop UI state.
+rules, and NekoLattice UI state.
 
 ## Architecture Health
 
@@ -185,7 +185,7 @@ selected bundle directory
   -> receiver detects valid bundle structure
   -> storage saves to application staging
   -> UI shows save/import state
-  -> manual import writes into NekoDrop local import storage
+  -> manual import writes into NekoLattice local import storage
   -> upper-layer adapter can import into its own app later
 ```
 
@@ -196,7 +196,7 @@ directory and refuses same-name conflicts instead of overwriting.
 ### Local Bridge
 
 Local Bridge is the loopback API for desktop apps or plugins that want to use
-NekoLink without implementing the network protocol themselves.
+NekoLattice Core without implementing the network protocol themselves.
 
 Current repository status:
 
@@ -233,12 +233,12 @@ Second transport (integrated):
 - Not implemented: a self-hosted relay server (relay mode uses the n0 public
   relays, and connection metadata is visible to the relay).
 
-Future transports must sit under the same NekoLink session, file frame, and
+Future transports must sit under the same NekoLattice Core session, file frame, and
 bundle semantics. They should not create a second product-specific protocol.
 
 ## Safety Boundaries
 
-NekoDrop currently enforces these boundaries:
+NekoLattice currently enforces these boundaries:
 
 - incoming transfers require confirmation
 - untrusted nearby devices cannot silently send files
@@ -274,7 +274,7 @@ Use this rule when adding code:
 | Protocol JSON, session frame model, bundle/bridge types | `crates/nekolink-protocol` |
 
 If a feature is only useful for one third-party application, keep it behind an
-adapter or local bridge layer. NekoLink itself should stay application-neutral.
+adapter or local bridge layer. NekoLattice Core itself should stay application-neutral.
 
 ## When To Stop And Split
 
@@ -296,7 +296,7 @@ If the change adds a new protocol object:
 
 If the change adds third-party app behavior:
   model it as bundle/adapter/local-bridge behavior, not as a hard-coded product
-  path in NekoLink.
+  path in NekoLattice Core.
 ```
 
 The goal is not a perfect folder tree. The goal is that a contributor can open

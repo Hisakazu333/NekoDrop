@@ -1,4 +1,4 @@
-# NekoDrop 开发说明
+# NekoLattice 开发说明
 
 ## 当前状态
 
@@ -27,7 +27,7 @@
 - 网络/传输错误提示和目标地址预检
 - 传输历史持久化
 - 历史记录打开位置、重发、继续发送、删除、清空
-- NekoLink transport 抽象和 TCP 实现
+- NekoLattice Core transport 抽象和 TCP 实现
 - iroh 跨网收件：直连打洞或 n0 公共中继，设置页 off / direct / relay
 - 桌面传输 offer / accept / decline 走 encrypted `session.control`
 - encrypted session 路径的文件 payload 走加密 file frames
@@ -82,7 +82,7 @@ topic branch -> develop -> main -> tag / release
 
 ```bash
 # 在个人 Fork 中配置 upstream（首次）
-git remote add upstream https://github.com/Hisakazu333/NekoDrop.git
+git remote add upstream https://github.com/Hisakazu333/NekoLattice.git
 git fetch upstream
 git switch -c fix/transfer-timeout upstream/develop
 # ... 开发、提交 ...
@@ -190,7 +190,7 @@ nekolink-protocol/src/lib.rs
 3. 保持发现状态、错误恢复和跨 Mac / Windows 真实验证。
 4. 继续打磨可信设备发送和连接码兜底的操作路径。
 5. 收口 legacy plain 路径策略，继续补 authenticated session 的异常和兼容测试。
-6. 完善 NekoLink bundle 导入计划、冲突处理、真实上层 adapter 样例。
+6. 完善 NekoLattice bundle 导入计划、冲突处理、真实上层 adapter 样例。
 7. 打磨 local bridge 事件订阅和动作 UI，再做 iroh / Relay / P2P transport 验证。
 
 ## UI 边界

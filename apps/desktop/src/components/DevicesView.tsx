@@ -201,7 +201,7 @@ export function DevicesView() {
         <div className="flex flex-col gap-1">
           <h2 className="text-title-2-medium text-text-primary">{t("设备")}</h2>
           <p className="text-body-2-regular text-text-secondary">
-            {t("同一局域网内的 NekoDrop 会自动出现；配对后可走已认证加密会话并免确认接收")}
+            {t("同一局域网内的 NekoLattice 会自动出现；配对后可走已认证加密会话并免确认接收")}
           </p>
         </div>
 
@@ -232,7 +232,7 @@ export function DevicesView() {
           <div className="overflow-hidden rounded-2xl border border-border-button-default bg-background-secondary-default">
             {nearbyDevices.length === 0 ? (
               <div className="p-4 text-body-2-regular text-text-tertiary">
-                {t("还没有发现附近设备。确认对方也打开了 NekoDrop，且两台设备在同一网络。")}
+                {t("还没有发现附近设备。确认对方也打开了 NekoLattice，且两台设备在同一网络。")}
               </div>
             ) : (
               <div className="divide-y divide-separator-border">{nearbyDevices.map(nearbyRow)}</div>

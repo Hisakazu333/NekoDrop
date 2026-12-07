@@ -9,8 +9,8 @@ export interface UpdateInfo {
 }
 
 const CURRENT_VERSION = "0.1.1";
-const RELEASES_API = "https://api.github.com/repos/Hisakazu333/NekoDrop/releases/latest";
-const RELEASES_PAGE = "https://github.com/Hisakazu333/NekoDrop/releases/latest";
+const RELEASES_API = "https://api.github.com/repos/Hisakazu333/NekoLattice/releases/latest";
+const RELEASES_PAGE = "https://github.com/Hisakazu333/NekoLattice/releases/latest";
 
 /** 语义比较：v0.1.10 > v0.1.9 */
 export function isNewerVersion(candidate: string, current: string): boolean {

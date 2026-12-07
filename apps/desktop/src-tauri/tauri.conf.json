@@ -1,6 +1,6 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "NekoDrop",
+  "productName": "NekoLattice",
   "version": "0.1.1",
   "identifier": "app.nekodrop.desktop",
   "build": {
@@ -15,7 +15,7 @@
     },
     "windows": [
       {
-        "title": "NekoDrop",
+        "title": "NekoLattice",
         "width": 1180,
         "height": 760,
         "minWidth": 940,

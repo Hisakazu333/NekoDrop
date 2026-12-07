@@ -1,6 +1,6 @@
 # 贡献指南
 
-NekoDrop 面向所有开发者开放 Issue、Fork、技术讨论与 PR。参与是自愿、无薪的开源合作；不限学历，不要求固定工时，也不因贡献自动取得核心仓库权限。
+NekoLattice 面向所有开发者开放 Issue、Fork、技术讨论与 PR。参与是自愿、无薪的开源合作；不限学历，不要求固定工时，也不因贡献自动取得核心仓库权限。
 
 仓库唯一有权合并上游 PR、管理权限与发布版本的维护者是 [@Hisakazu333](https://github.com/Hisakazu333)。社区可以评审和提出建议，但不能代替所有者作最终合并决定。完整规则见 [GOVERNANCE.md](GOVERNANCE.md)。
 
@@ -13,13 +13,13 @@ NekoDrop 面向所有开发者开放 Issue、Fork、技术讨论与 PR。参与�
 
 ## 参与入口
 
-- 想报告问题或提功能建议：先开 [issue](https://github.com/Hisakazu333/NekoDrop/issues) 讨论。
+- 想报告问题或提功能建议：先开 [issue](https://github.com/Hisakazu333/NekoLattice/issues) 讨论。
 - 想报告安全漏洞：看[安全报告流程](SECURITY.md) 与 [安全模型](docs/dev/SECURITY.md)，不要在公开 issue 里写漏洞细节。
 - 参与讨论请遵守[行为准则](CODE_OF_CONDUCT.md)。
 
 ## 项目现状
 
-NekoDrop 处于早期 Beta，已有 macOS / Windows 文件互传、认证加密会话、TCP / iroh 跨网传输、实验远程工作区与 Bundle / Local Bridge 基础。NekoLink 面向通用跨设备通信，长期探索个人分布式计算；不绑定特定 Agent 或私有应用格式。当前功能与探索方向分别以 STATUS、ROADMAP 和 VISION 为准。
+NekoLattice 处于早期 Beta，已有 macOS / Windows 文件互传、认证加密会话、TCP / iroh 跨网传输、实验远程工作区与 Bundle / Local Bridge 基础。NekoLattice Core 面向通用跨设备通信，长期探索个人分布式计算；不绑定特定 Agent 或私有应用格式。当前功能与探索方向分别以 STATUS、ROADMAP 和 VISION 为准。
 
 最适合的 PR 是小的、边界清楚的：
 
@@ -27,7 +27,7 @@ NekoDrop 处于早期 Beta，已有 macOS / Windows 文件互传、认证加密�
 
 **先开 Issue 讨论**：协议或权限变更、Bundle 兼容性、真实应用 Adapter、Bridge 事件流、密钥管理、远程操作、iroh / relay / P2P、移动端及 Linux 适配、资源共享与自动化。探索方向不代表已经安排开发。
 
-**不要直接提 PR**：大 UI 重写、绕过 NekoLink 协议自加传输方式、自动导入 session / skill / workspace、默认同步密钥或隐私目录、把未完成能力写成已完成（[STATUS.md](docs/product/STATUS.md) 是状态的唯一事实来源，README 不得超出它）。
+**不要直接提 PR**：大 UI 重写、绕过 NekoLattice Core 协议自加传输方式、自动导入 session / skill / workspace、默认同步密钥或隐私目录、把未完成能力写成已完成（[STATUS.md](docs/product/STATUS.md) 是状态的唯一事实来源，README 不得超出它）。
 
 ## 开发环境
 
@@ -40,9 +40,9 @@ NekoDrop 处于早期 Beta，已有 macOS / Windows 文件互传、认证加密�
 
 ```bash
 # 在 GitHub 点击 Fork；将 YOUR_GITHUB_ID 换成自己的用户名
-git clone https://github.com/YOUR_GITHUB_ID/NekoDrop.git
-cd NekoDrop
-git remote add upstream https://github.com/Hisakazu333/NekoDrop.git
+git clone https://github.com/YOUR_GITHUB_ID/NekoLattice.git
+cd NekoLattice
+git remote add upstream https://github.com/Hisakazu333/NekoLattice.git
 git fetch upstream
 git switch -c fix/transfer-timeout upstream/develop
 npm ci
@@ -99,7 +99,7 @@ git commit -m "fix(network): handle transfer timeout"
 git push -u origin fix/transfer-timeout
 ```
 
-在 GitHub 新建 PR，base repository 选择 `Hisakazu333/NekoDrop`、base 选择 `develop`，head 选择自己的 Fork 与主题分支。默认分支为 main，请手动核对目标。尚未完成的工作使用 Draft PR。
+在 GitHub 新建 PR，base repository 选择 `Hisakazu333/NekoLattice`、base 选择 `develop`，head 选择自己的 Fork 与主题分支。默认分支为 main，请手动核对目标。尚未完成的工作使用 Draft PR。
 
 - 一个 PR 只做一件事；关联 Issue，说明实现与验证证据、已知限制。
 - 在自己的 Fork 更新主题分支；必要时 fetch upstream 后 rebase 自己的主题分支并解决冲突。不要重写上游共享分支。
