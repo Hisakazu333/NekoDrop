@@ -2243,13 +2243,8 @@ mod tests {
         });
 
         let plan = create_transfer_plan(&[source_root]).unwrap();
-        let send_result = send_plan_with_encrypted_control_and_cancel(
-            &endpoint,
-            plan,
-            &sender,
-            |_| {},
-            || false,
-        );
+        let send_result =
+            send_plan_with_encrypted_control_and_cancel(&endpoint, plan, &sender, |_| {}, || false);
         let raw_payload = receiver.join().unwrap();
 
         assert!(send_result.is_err());
