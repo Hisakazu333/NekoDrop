@@ -1,15 +1,17 @@
 # NekoLattice
 
-> **品牌迁移 / Renaming:** 原 NekoDrop 更名为 NekoLattice，原 NekoLink 通信底座更名为 NekoLattice Core，对外协议称 NekoLattice Protocol。品牌迁移不改变现有协议与设备身份。旧版 v0.1.1 安装包仍使用原名；仓库地址暂保留，官方发布渠道不变。详见[迁移说明](docs/dev/BRAND_MIGRATION.md)。
+> **品牌迁移 / Renaming:** 原 NekoDrop 更名为 NekoLattice，原 NekoLink 通信底座更名为 NekoLattice Core，对外协议称 NekoLattice Protocol。品牌迁移不改变现有协议与设备身份。旧版 v0.1.1 安装包仍使用原名；GitHub 仓库已更名为 [Hisakazu333/NekoLattice](https://github.com/Hisakazu333/NekoLattice)，原仓库的发布历史与贡献记录保留。详见[迁移说明](docs/dev/BRAND_MIGRATION.md)。
 
-**面向人和 AI Agent 的跨设备通信、数据传输与远程操作。**
+**面向人和 AI Agent 的开源跨设备通信与个人分布式计算基础设施。**
+
+*Open-source infrastructure for cross-device communication and personal distributed computing.*
 
 在 macOS 和 Windows 之间直接传输文件、文件夹、文本和结构化资料包；在可信设备之间访问远程工作区、编辑文件和运行终端命令。局域网自动发现，跨网络可选 iroh / QUIC 直连或中继，不需要云盘中转。
 
 NekoLattice 是 **NekoLattice Core 通用设备通信技术底座的独立桌面实现**，也是 NekoPapa 桌面 AI Agent 与 NekoBuddy 移动端后续跨设备协作的基础。三款产品共用同一套设备身份、传输协议、安全会话和操作契约，而不是分别开发三套互传系统。
 
-[![CI](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Hisakazu333/NekoDrop)](https://github.com/Hisakazu333/NekoDrop/releases)
+[![CI](https://github.com/Hisakazu333/NekoLattice/actions/workflows/ci.yml/badge.svg)](https://github.com/Hisakazu333/NekoLattice/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Hisakazu333/NekoLattice)](https://github.com/Hisakazu333/NekoLattice/releases)
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)](#平台支持)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
@@ -18,13 +20,13 @@ NekoLattice 是 **NekoLattice Core 通用设备通信技术底座的独立桌面
 > [!WARNING]
 > **安全公告 / Security notice (2026-12-08)**
 >
-> `neko-drop[.]com` 并非本仓库公布的官方发布渠道。据 [Issue #270](https://github.com/Hisakazu333/NekoDrop/issues/270) 报告，该网站疑似冒用项目名称并提供未经核验的 Windows 安装包。请勿下载或运行其文件，也不要为此绕过 SmartScreen 或授予管理员权限。
+> `neko-drop[.]com` 并非本仓库公布的官方发布渠道。据 [Issue #270](https://github.com/Hisakazu333/NekoLattice/issues/270) 报告，该网站疑似冒用项目名称并提供未经核验的 Windows 安装包。请勿下载或运行其文件，也不要为此绕过 SmartScreen 或授予管理员权限。
 >
-> NekoLattice 官方安装包请仅从 [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) 下载，并核对对应版本的 `SHA256SUMS.txt`。如已运行可疑安装包，请停止使用，断开网络并进行安全检查。
+> NekoLattice 官方安装包请仅从 [GitHub Releases](https://github.com/Hisakazu333/NekoLattice/releases) 下载，并核对对应版本的 `SHA256SUMS.txt`。如已运行可疑安装包，请停止使用，断开网络并进行安全检查。
 >
-> `neko-drop[.]com` is not an official distribution channel listed by this repository. [Issue #270](https://github.com/Hisakazu333/NekoDrop/issues/270) reports suspected impersonation and an unverified Windows installer. Do not download or run files from that site, bypass SmartScreen, or grant administrator privileges to those files.
+> `neko-drop[.]com` is not an official distribution channel listed by this repository. [Issue #270](https://github.com/Hisakazu333/NekoLattice/issues/270) reports suspected impersonation and an unverified Windows installer. Do not download or run files from that site, bypass SmartScreen, or grant administrator privileges to those files.
 >
-> Download official NekoLattice installers only from [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) and verify them against the release's `SHA256SUMS.txt`. If you have already run a suspicious installer, stop using it, disconnect from the network, and investigate the device.
+> Download official NekoLattice installers only from [GitHub Releases](https://github.com/Hisakazu333/NekoLattice/releases) and verify them against the release's `SHA256SUMS.txt`. If you have already run a suspicious installer, stop using it, disconnect from the network, and investigate the device.
 
 ## 一套技术，三种产品
 
@@ -52,6 +54,7 @@ NekoLattice 不绑定某个模型、Agent 框架或私有应用数据格式。�
 | Local Bridge | 本机授权、Bundle 发送/导入/撤回、状态查询、事件轮询 | 部分接入 |
 | Headless CLI | 无界面传输计划、收件、发件、文本快送 | 已接入 |
 | Agent 跨设备任务 | 能力发现、授权后的任务调用、进度、结果、取消 | 规划；不等同于现有远程 Shell |
+| NekoLattice MCP | 为第三方 MCP 客户端提供受控的跨设备能力发现、Agent 任务委托及结果查询 | 规划；尚无可用 MCP 服务 |
 | NekoPapa / NekoBuddy 互通 | 桌面 Agent 与移动端之间的任务、资料及上下文接续 | 规划 |
 
 完整实现范围、限制与验证状态见 [STATUS.md](docs/product/STATUS.md)。上述状态以当前源码为准，不代表 v0.1.1 安装包已包含所有开发中的功能。
@@ -212,6 +215,20 @@ permissions.json  权限及导入声明
 >
 > 当前使用 stdin/stdout 管道而非 PTY，不支持 vim、top 等全屏终端程序，也未接入 iroh 跨网远程控制。细粒度操作权限、任务隔离和完整操作审计是正式 Agent 接入前需要完成的工作。
 
+### NekoLattice MCP（规划）
+
+计划提供免费开源、在用户设备本地运行的 MCP Server，让支持 MCP 的第三方 Agent 调用已配对设备上明确注册和授权的工具、资源与 Agent。NekoLattice Core 提供设备身份、认证会话和跨设备传输；MCP 是标准接入层，不替代远程权限、任务执行与隔离机制。
+
+```mermaid
+flowchart LR
+    A["第三方 MCP 客户端"] -.-> M["NekoLattice MCP（规划）"]
+    M -.-> P["能力发现 / 权限 / 任务管理（规划）"]
+    P -.-> C["NekoLattice Core"]
+    C -.-> B["可信设备上的 Agent / 工具（规划）"]
+```
+
+首个候选闭环：查询可信设备与已注册 Agent → 用户授权指定任务 → 远端执行 → 查询进度、取消及接收结果。默认不开放任意远程 Shell，不授予设备配对之外的隐含执行权限。MCP 服务拟免费，不代表第三方模型 API、设备运行及中继均免费。该能力尚未实现，当前没有 MCP 安装命令或可调用服务。
+
 ### 未来的跨设备 Agent 场景
 
 下列为规划中的端到端应用，不是当前已经上线的功能。
@@ -255,7 +272,7 @@ NekoLattice 不是 AirDrop、Quick Share 或 LocalSend 的原生互操作实现�
 
 ## 下载与安装
 
-**唯一官方安装包渠道：[GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases)。** 当前已发布版本（旧品牌 NekoDrop）[v0.1.1](https://github.com/Hisakazu333/NekoDrop/releases/tag/v0.1.1)：
+**唯一官方安装包渠道：[GitHub Releases](https://github.com/Hisakazu333/NekoLattice/releases)。** 当前已发布版本（旧品牌 NekoDrop）[v0.1.1](https://github.com/Hisakazu333/NekoLattice/releases/tag/v0.1.1)：
 
 | 文件 | 适用设备 |
 | --- | --- |
@@ -302,7 +319,7 @@ Get-FileHash .\NekoDrop_0.1.1_x64-setup.exe -Algorithm SHA256
 | 5. NekoBuddy 移动接入 | 移动端发现、配对、资料交换、任务接续 | 规划；遵守各移动平台的应用沙箱与系统授权 |
 | 6. 跨设备协作 | 能力发现、任务分发、状态恢复、统一 SDK / MCP 接入 | 规划；不以任意远程命令替代受控的 Agent 操作协议 |
 
-发布安全与以上阶段并行推进：GitHub Artifact Attestations、Windows Authenticode 签名、macOS Developer ID 签名及公证、签名更新、官方产品网站和统一下载入口。目前尚未交付这些发布安全改进；具体见 [安全事件 #270](https://github.com/Hisakazu333/NekoDrop/issues/270)。
+发布安全与以上阶段并行推进：GitHub Artifact Attestations、Windows Authenticode 签名、macOS Developer ID 签名及公证、签名更新、官方产品网站和统一下载入口。目前尚未交付这些发布安全改进；具体见 [安全事件 #270](https://github.com/Hisakazu333/NekoLattice/issues/270)。
 
 [详细路线图](docs/product/ROADMAP.md)
 
@@ -312,7 +329,7 @@ Get-FileHash .\NekoDrop_0.1.1_x64-setup.exe -Algorithm SHA256
 npm ci
 npm run build
 cargo test --workspace
-npm --workspace apps/desktop run tauri:dev
+npm run tauri dev
 ```
 
 无界面 CLI：
@@ -334,6 +351,7 @@ CLI 提供 `plan`、`receive`、`receive-iroh`、`send`、`text`。CLI 的 iroh 
 | [Bundle](docs/dev/BUNDLE_SPEC.md) · [Adapter](docs/dev/ADAPTER_SPEC.md) | 应用数据交换与接入契约 |
 | [开发指南](docs/dev/DEVELOPMENT.md) | 环境、构建、打包及测试 |
 | [测试矩阵](docs/testing/LARGE_FILE_TRANSFER_MATRIX.md) | 实机互传与发布验收 |
+| [品牌迁移](docs/dev/BRAND_MIGRATION.md) | 新品牌、历史兼容与发布验收 |
 | [更新日志](CHANGELOG.md) · [文档索引](docs/README.md) | 版本变更与完整文档 |
 
 macOS 打包：`./scripts/package-desktop.sh --dmg`；Windows 打包：`npm run package:windows -- -Bundles nsis`。
@@ -342,13 +360,13 @@ macOS 打包：`./scripts/package-desktop.sh --dmg`；Windows 打包：`npm run 
 
 NekoLattice 不要求云盘账号，不在中心服务器保存用户传输文件；启用公共中继时须接受连接元数据可见这一边界。设备身份私钥的 OS Keychain / Credential Manager 存储、密钥轮换仍待完善。
 
-发现缺陷请提交 [Issues](https://github.com/Hisakazu333/NekoDrop/issues)，提供版本、操作系统、复现步骤和脱敏日志；不要上传私钥、令牌或未经脱敏的个人数据。涉及未公开安全漏洞时，优先联系维护者，避免公开可直接利用的细节。
+发现缺陷请提交 [Issues](https://github.com/Hisakazu333/NekoLattice/issues)，提供版本、操作系统、复现步骤和脱敏日志；不要上传私钥、令牌或未经脱敏的个人数据。涉及未公开安全漏洞时，优先联系维护者，避免公开可直接利用的细节。
 
 ### 参与开源贡献 / Contributing
 
 NekoLattice 欢迎公开 Issue、Fork 和 Pull Request，也欢迎长期参与协议、网络、Rust 系统工程、跨设备应用与测试的开发者。参与为自愿、无薪的开源合作，不要求全职，不授予核心仓库写入或发布权限。
 
-- 从 [good first issue](https://github.com/Hisakazu333/NekoDrop/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) 或 [help wanted](https://github.com/Hisakazu333/NekoDrop/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) 选择任务；较大的设计先开 Issue 讨论。
+- 从 [good first issue](https://github.com/Hisakazu333/NekoLattice/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) 或 [help wanted](https://github.com/Hisakazu333/NekoLattice/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) 选择任务；较大的设计先开 Issue 讨论。
 - Fork 仓库，从上游 `develop` 创建主题分支，向 `develop` 提交 PR。请先读 [贡献指南](CONTRIBUTING.md) 与 [工程约定](AGENTS.md)。
 - 所有上游 PR 的最终合并、版本发布及权限管理仅由仓库所有者 [@Hisakazu333](https://github.com/Hisakazu333) 负责。参见 [治理规则](GOVERNANCE.md)；安全问题按 [安全报告流程](SECURITY.md) 私下提交。
 
@@ -360,4 +378,4 @@ External contributions are welcome via forks and pull requests to `develop`. Thi
 
 NekoLattice（原 NekoDrop）为独立项目，与其他同名项目或未经授权的下载网站无隶属或官方认可关系。NekoPapa、NekoBuddy 等上层产品的授权与发布政策各自独立，不因共享 NekoLattice Core 通信技术而自动适用本仓库的许可证。
 
-[![Star History Chart](https://api.star-history.com/svg?repos=Hisakazu333/NekoDrop&type=Date)](https://star-history.com/#Hisakazu333/NekoDrop&Date)
+[![Star History Chart](https://api.star-history.com/svg?repos=Hisakazu333/NekoLattice&type=Date)](https://star-history.com/#Hisakazu333/NekoLattice&Date)

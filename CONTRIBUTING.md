@@ -13,7 +13,7 @@ NekoLattice 面向所有开发者开放 Issue、Fork、技术讨论与 PR。参�
 
 ## 参与入口
 
-- 想报告问题或提功能建议：先开 [issue](https://github.com/Hisakazu333/NekoDrop/issues) 讨论。
+- 想报告问题或提功能建议：先开 [issue](https://github.com/Hisakazu333/NekoLattice/issues) 讨论。
 - 想报告安全漏洞：看[安全报告流程](SECURITY.md) 与 [安全模型](docs/dev/SECURITY.md)，不要在公开 issue 里写漏洞细节。
 - 参与讨论请遵守[行为准则](CODE_OF_CONDUCT.md)。
 
@@ -40,9 +40,9 @@ NekoLattice 处于早期 Beta，已有 macOS / Windows 文件互传、认证加�
 
 ```bash
 # 在 GitHub 点击 Fork；将 YOUR_GITHUB_ID 换成自己的用户名
-git clone https://github.com/YOUR_GITHUB_ID/NekoDrop.git
+git clone https://github.com/YOUR_GITHUB_ID/NekoLattice.git
 cd NekoLattice
-git remote add upstream https://github.com/Hisakazu333/NekoDrop.git
+git remote add upstream https://github.com/Hisakazu333/NekoLattice.git
 git fetch upstream
 git switch -c fix/transfer-timeout upstream/develop
 npm ci
@@ -99,7 +99,7 @@ git commit -m "fix(network): handle transfer timeout"
 git push -u origin fix/transfer-timeout
 ```
 
-在 GitHub 新建 PR，base repository 选择 `Hisakazu333/NekoDrop`、base 选择 `develop`，head 选择自己的 Fork 与主题分支。默认分支为 main，请手动核对目标。尚未完成的工作使用 Draft PR。
+在 GitHub 新建 PR，base repository 选择 `Hisakazu333/NekoLattice`、base 选择 `develop`，head 选择自己的 Fork 与主题分支。默认分支为 main，请手动核对目标。尚未完成的工作使用 Draft PR。
 
 - 一个 PR 只做一件事；关联 Issue，说明实现与验证证据、已知限制。
 - 在自己的 Fork 更新主题分支；必要时 fetch upstream 后 rebase 自己的主题分支并解决冲突。不要重写上游共享分支。

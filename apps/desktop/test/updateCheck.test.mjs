@@ -21,7 +21,7 @@ test("update check compares semver correctly", async () => {
 
 test("update check flows end to end", () => {
   // GitHub API 只读 + CSP 显式放行（不放行就白写）
-  assert.match(updateCheck, /api\.github\.com\/repos\/Hisakazu333\/NekoDrop\/releases\/latest/);
+  assert.match(updateCheck, /api\.github\.com\/repos\/Hisakazu333\/NekoLattice\/releases\/latest/);
   assert.match(tauriConf, /connect-src[^"]*https:\/\/api\.github\.com/);
   // 提示不自动下载（自动更新需要签名，后续接 updater）
   assert.match(contextSource, /checkForUpdate/);

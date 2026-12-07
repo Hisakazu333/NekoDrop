@@ -82,7 +82,7 @@ topic branch -> develop -> main -> tag / release
 
 ```bash
 # 在个人 Fork 中配置 upstream（首次）
-git remote add upstream https://github.com/Hisakazu333/NekoDrop.git
+git remote add upstream https://github.com/Hisakazu333/NekoLattice.git
 git fetch upstream
 git switch -c fix/transfer-timeout upstream/develop
 # ... 开发、提交 ...

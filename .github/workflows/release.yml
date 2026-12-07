@@ -172,7 +172,7 @@ jobs:
             cp "docs/release-notes/v${TAG}.md" RELEASE_NOTES.md
             echo "using hand-written notes for v${TAG}"
           else
-            printf '# NekoLattice %s\n\nNotes pending. See [commits](https://github.com/Hisakazu333/NekoDrop/commits/main) for details.' "${GITHUB_REF_NAME}" > RELEASE_NOTES.md
+            printf '# NekoLattice %s\n\nNotes pending. See [commits](https://github.com/Hisakazu333/NekoLattice/commits/main) for details.' "${GITHUB_REF_NAME}" > RELEASE_NOTES.md
             echo "no hand-written notes found for v${TAG}"
           fi
 
