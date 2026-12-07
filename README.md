@@ -1,5 +1,16 @@
 # NekoDrop
 
+> [!WARNING]
+> **安全公告 / Security notice (2026-12-08)**
+>
+> `neko-drop[.]com` 并非本仓库公布的官方发布渠道。据 [Issue #270](https://github.com/Hisakazu333/NekoDrop/issues/270) 报告，该网站疑似冒用项目名称并提供未经核验的 Windows 安装包。请勿下载或运行其文件，也不要为此绕过 SmartScreen 或授予管理员权限。
+>
+> NekoDrop 官方安装包请仅从 [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) 下载，并核对对应版本的 `SHA256SUMS.txt`。如已运行可疑安装包，请停止使用，断开网络并进行安全检查。
+>
+> `neko-drop[.]com` is not an official distribution channel listed by this repository. [Issue #270](https://github.com/Hisakazu333/NekoDrop/issues/270) reports suspected impersonation and an unverified Windows installer. Do not download or run files from that site, bypass SmartScreen, or grant administrator privileges to those files.
+>
+> Download official NekoDrop installers only from [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) and verify them against the release's `SHA256SUMS.txt`. If you have already run a suspicious installer, stop using it, disconnect from the network, and investigate the device.
+
 [![CI](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
@@ -102,7 +113,7 @@ NekoDrop 当前先把桌面端可确认、可校验、可恢复的传输做好�
 | `NekoDrop_0.1.1_x64.dmg` | Intel Mac |
 | `NekoDrop_0.1.1_x64-setup.exe` | Windows 10 / 11（x64） |
 
-安装包未签名：macOS 首次打开请右键 →「打开」；Windows SmartScreen 提示时选「仍要运行」。自动更新未启用，应用内只做新版本提示。
+安装包目前未签名。安装前请确认文件来自本仓库的 GitHub Releases，并核对 SHA-256；如来源或校验值不符，或系统报告恶意软件，请勿运行，不要绕过安全警告。自动更新未启用，应用内只做新版本提示。
 
 下载后建议核对 SHA256（Release 附带 `SHA256SUMS.txt`）：
 
