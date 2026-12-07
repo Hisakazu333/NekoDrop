@@ -25,7 +25,7 @@
 
 ## 提交确认 / Contributor checklist
 
-- [ ] 外部 PR 指向上游 develop；维护者发布、治理或紧急修复 PR 除外。
+- [ ] 所有工作分支 PR 指向 develop；只有 develop → main 是发布 PR。 / Topic PRs target develop; only develop opens release PRs to main.
 - [ ] 单一目标、已核查来源及 Apache-2.0 许可，无私有代码、凭据或个人数据。
 - [ ] 已更新受影响文档，未把计划中功能描述为已完成。
 - [ ] 已阅读 [贡献指南](../CONTRIBUTING.md) 和 [治理规则](../GOVERNANCE.md)，理解只有 @Hisakazu333 可以合并上游 PR；CI 通过不等于批准。

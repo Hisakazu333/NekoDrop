@@ -1,4 +1,4 @@
-# NekoDrop 项目迭代约定
+# NekoLattice 项目迭代约定
 
 本文件适用于整个仓库。每次迭代都要交付可验证的完整流程，并同步维护代码结构、测试和相关文档。行数是维护上限，职责清晰和行为正确也是完成条件。
 
@@ -69,7 +69,7 @@ PY
 ## Git 与发布流程
 
 - 社区贡献：外部开发者通过 Fork 及主题分支向 `develop` 提交 PR；只有仓库所有者 @Hisakazu333 可以合并上游 PR、发布、管理权限。不得自行合并或启用自动合并。详见 `GOVERNANCE.md`、`CONTRIBUTING.md`。
-- 分支模型：`main` 受保护，发布 PR 使用 squash；日常 PR 到 `develop`（默认 squash）。紧急修复及维护者治理文档可单独向 `main` 发 PR。发布后由所有者通过保留历史的 main → develop 同步合并（同步 PR 使用 merge commit），不得 force push 或 reset 覆盖共享分支。同步冲突在单独主题分支解决，并保留未发布改动。
+- 分支模型：仅保留 `main`（发布）和 `develop`（集成）两条长期分支；所有工作分支（包括文档、治理、安全修复）统一向 `develop` 提 PR，只有 `develop` 向 `main` 提发布 PR。每项工作使用一个主题分支，合并后删除。main 保持线性历史；日常 PR 默认 squash，但含历史同步的 PR 必须用 merge commit 保留祖先关系。发布后保留 main 的历史与 develop 未发布改动，优先在下一项工作分支中解决同步，不重复开分支；禁止 force push 或 reset 覆盖共享分支。
 - 所有 git/gh 命令必须检查退出码；PR「已创建 / 已合并」的声明必须以命令成功为据，不得虚报。
 - 发版：更新三处版本号（workspace `Cargo.toml`、`apps/desktop/src-tauri/tauri.conf.json`、`apps/desktop/package.json`）→ 写 `docs/release-notes/v<版本>.md`（中英双语，模板见 v0.1.1.md）→ 打 `v*` 标签推送 → Release 工作流自动产出三平台安装包与 SHA256SUMS。
 - 自主迭代（workflow）轮次：实现者不跑门禁（脚本统一跑）；独立评审不得为凑数报问题；评审发现逐条带证据进看板；验证门失败的轮次回滚，不带红门交付。

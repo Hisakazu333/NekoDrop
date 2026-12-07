@@ -1,13 +1,15 @@
-# NekoDrop Product Definition
+# NekoLattice Product Definition
+
+原 NekoDrop 桌面产品称 NekoLattice；原 NekoLink 技术底座称 NekoLattice Core，对外通信协议称 NekoLattice Protocol。现有内部兼容标识保留。
 
 ## 产品定位
 
-NekoDrop 是面向人和 AI Agent 的跨设备通信、数据传输与远程操作桌面产品。它是 NekoLink 通用通信技术底座的独立实现，同时为 NekoPapa（桌面 AI Agent）和 NekoBuddy（移动端 AI 学习与陪伴）后续的设备协作提供基础。
+NekoLattice 是面向人和 AI Agent 的跨设备通信、数据传输与远程操作桌面产品。它是 NekoLattice Core 通用通信技术底座的独立实现，同时为 NekoPapa（桌面 AI Agent）和 NekoBuddy（移动端 AI 学习与陪伴）后续的设备协作提供基础。
 
 | 组件 | 职责 |
 | --- | --- |
-| NekoLink | 应用无关的设备身份、可信配对、认证会话、传输、Bundle 和操作契约 |
-| NekoDrop | 桌面文件传输、设备管理、远程工作区与本机接入 |
+| NekoLattice Core | 应用无关的设备身份、可信配对、认证会话、传输、Bundle 和操作契约 |
+| NekoLattice | 桌面文件传输、设备管理、远程工作区与本机接入 |
 | NekoPapa | Agent 任务理解、规划、工具使用与桌面执行；规划接入通用通信底座 |
 | NekoBuddy | 移动端学习与陪伴、个人设备入口；规划接入通用通信底座 |
 

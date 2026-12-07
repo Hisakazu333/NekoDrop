@@ -1,8 +1,8 @@
 # Module Boundaries
 
-This document defines how the NekoDrop repository is divided. It is intended for contributors and maintainers.
+This document defines how the NekoLattice repository is divided. It is intended for contributors and maintainers.
 
-The current repository contains the NekoDrop desktop product and the early NekoLink protocol code used by that product. iroh is already integrated as a second transport inside `nekodrop-network` (see [STATUS.md](../product/STATUS.md)); long-term OpenNeko, NekoState, mobile, and self-hosted Relay work may integrate with this code later, but those areas should not be mixed into the desktop file transfer path before they are implemented.
+The current repository contains the NekoLattice desktop product and the early NekoLattice Core protocol code used by that product. iroh is already integrated as a second transport inside `nekodrop-network` (see [STATUS.md](../product/STATUS.md)); long-term OpenNeko, NekoState, mobile, and self-hosted Relay work may integrate with this code later, but those areas should not be mixed into the desktop file transfer path before they are implemented.
 
 ## Layers
 
@@ -10,16 +10,16 @@ The current repository contains the NekoDrop desktop product and the early NekoL
 Desktop UI
   User workflow, visible state, and error presentation
 
-NekoDrop Service
+NekoLattice Service
   Application use cases: send, receive, pairing, history, and desktop commands
 
-NekoDrop Storage
+NekoLattice Storage
   Manifest creation, checksum, safe receive paths, partial files, and resume state
 
-NekoDrop Network
+NekoLattice Network
   TCP file frames, iroh transport, connection codes, discovery, transport abstraction
 
-NekoLink Protocol
+NekoLattice Core Protocol
   Message envelope, device identity, encrypted session, replay window, bundle and bridge models
 
 Future Integrations
@@ -28,16 +28,16 @@ Future Integrations
 
 ## Current Repository Strategy
 
-NekoLink is currently developed inside this repository because the desktop transfer product is the first real integration target.
+NekoLattice Core is currently developed inside this repository because the desktop transfer product is the first real integration target.
 
-Do not split NekoLink into a separate repository until at least one of these is true:
+Do not split NekoLattice Core into a separate repository until at least one of these is true:
 
 - mobile clients need the same protocol crate or SDK;
-- OpenNeko needs NekoLink without depending on NekoDrop desktop internals;
+- OpenNeko needs NekoLattice Core without depending on NekoLattice desktop internals;
 - Relay or iroh transport work needs independent release cadence;
 - external contributors need a stable protocol package.
 
-Until then, keep NekoLink code isolated in `crates/nekolink-protocol` and keep product-specific file transfer code outside that crate.
+Until then, keep NekoLattice Core code isolated in `crates/nekolink-protocol` and keep product-specific file transfer code outside that crate.
 
 ## Module Responsibilities
 
@@ -72,7 +72,7 @@ nekodrop-service
   -> nekodrop-storage
 ```
 
-Avoid reverse dependencies. For example, `nekolink-protocol` must not depend on Tauri, React, TCP sockets, local filesystem behavior, or NekoDrop desktop state.
+Avoid reverse dependencies. For example, `nekolink-protocol` must not depend on Tauri, React, TCP sockets, local filesystem behavior, or NekoLattice desktop state.
 
 ## Feature Status Policy
 

@@ -24,9 +24,9 @@ export function unavailableDiscoveryHint(platform?: NetworkGuidancePlatform) {
 }
 
 export function broadcastTroubleshootingHint(platform?: NetworkGuidancePlatform) {
-  if (isWindows(platform)) return "允许 NekoDrop 访问 Windows 专用网络；可用备用码";
-  if (isMacos(platform)) return "允许 NekoDrop 访问 macOS 本地网络；可用备用码";
-  return "允许 NekoDrop 访问专用网络或本地网络；可用备用码";
+  if (isWindows(platform)) return "允许 NekoLattice 访问 Windows 专用网络；可用备用码";
+  if (isMacos(platform)) return "允许 NekoLattice 访问 macOS 本地网络；可用备用码";
+  return "允许 NekoLattice 访问专用网络或本地网络；可用备用码";
 }
 
 export function buildDiscoveryCopy(

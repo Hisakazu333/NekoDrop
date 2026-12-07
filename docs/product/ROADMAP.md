@@ -1,10 +1,10 @@
-# NekoDrop Roadmap
+# NekoLattice Roadmap
 
 这份路线图只写接下来怎么走。真实完成状态以 [STATUS.md](STATUS.md) 为准。
 
 ## 统一产品技术路线（2026-12-08）
 
-NekoLink 是共享的应用层通信技术；NekoDrop 是独立的桌面传输和远程工作区实现，NekoPapa 是桌面 AI Agent 上层产品，NekoBuddy 是移动端入口。NekoPapa 与 NekoBuddy 后续复用同一设备身份、配对、Transport、Bundle 及操作协议，不另造互传栈。当前真实产品接入尚未完成。
+NekoLattice Core 是共享的应用层通信技术；NekoLattice 是独立的桌面传输和远程工作区实现，NekoPapa 是桌面 AI Agent 上层产品，NekoBuddy 是移动端入口。NekoPapa 与 NekoBuddy 后续复用同一设备身份、配对、Transport、Bundle 及操作协议，不另造互传栈。当前真实产品接入尚未完成。
 
 | 阶段 | 当前基础 | 交付目标 |
 | --- | --- | --- |
@@ -21,7 +21,7 @@ NekoLink 是共享的应用层通信技术；NekoDrop 是独立的桌面传输�
 
 ## 当前阶段
 
-NekoDrop 已经有一个可用的 macOS / Windows 桌面互传主线：
+NekoLattice 已经有一个可用的 macOS / Windows 桌面互传主线：
 
 - 局域网 TCP 文件和文件夹传输
 - mDNS / DNS-SD 自动发现
@@ -37,11 +37,11 @@ NekoDrop 已经有一个可用的 macOS / Windows 桌面互传主线：
 - 桌面端状态刷新减负
 - macOS DMG 和 Windows 安装包打包脚本
 
-这个阶段的目标不是继续堆 UI，而是把 NekoLink 的安全会话和后续上层数据传输能力接稳。
+这个阶段的目标不是继续堆 UI，而是把 NekoLattice Core 的安全会话和后续上层数据传输能力接稳。
 
 ## 已完成：Encrypted Session Desktop Wiring
 
-目标：让桌面真实传输主线开始使用 NekoLink 加密控制消息。
+目标：让桌面真实传输主线开始使用 NekoLattice Core 加密控制消息。
 
 已经接入：
 
@@ -109,11 +109,11 @@ NekoDrop 已经有一个可用的 macOS / Windows 桌面互传主线：
 - 控制消息和文件内容都不再依赖明文局域网信任。
 - 失败恢复、取消和历史记录行为不倒退。
 
-## 随后：NekoLink Bundle
+## 随后：NekoLattice Bundle
 
 目标：给上层数据传输建立统一包格式，不把 skills、session、agent profile 当作普通散文件乱传。
 
-规格文档：[BUNDLE_SPEC.md](../dev/BUNDLE_SPEC.md)。当前已有协议模型、校验、staging、手动创建、收到后查看、删除、过期清理、导入计划、冲突策略、导入到 NekoDrop 本机导入区和保守撤回。通用 adapter 样例已经覆盖导出、local bridge 请求、adapter-owned 目标导入和 adapter 私有 receipt 撤回；真实上层应用 adapter 还没有接入。
+规格文档：[BUNDLE_SPEC.md](../dev/BUNDLE_SPEC.md)。当前已有协议模型、校验、staging、手动创建、收到后查看、删除、过期清理、导入计划、冲突策略、导入到 NekoLattice 本机导入区和保守撤回。通用 adapter 样例已经覆盖导出、local bridge 请求、adapter-owned 目标导入和 adapter 私有 receipt 撤回；真实上层应用 adapter 还没有接入。
 
 候选包类型：
 
@@ -146,21 +146,21 @@ permissions.json
 
 完成标准：
 
-- 可以用现有 NekoDrop/NekoLink 通道发送一个 bundle。
+- 可以用现有 NekoLattice/NekoLattice Core 通道发送一个 bundle。
 - 接收端能预览、校验、拒绝、保存。
 - local bridge 能授权请求发送、导入和查询动作结果。
 - 导入行为必须由上层应用显式触发，不能收到就自动改本机配置。
 
 ## 随后：本机 Local Bridge
 
-目标：让本机应用通过受控服务调用 NekoLink，而不是每个应用都自己实现网络协议。
+目标：让本机应用通过受控服务调用 NekoLattice Core，而不是每个应用都自己实现网络协议。
 
 方向：
 
 ```text
 local application
   -> local bridge API
-  -> NekoLink session
+  -> NekoLattice Core session
   -> paired device
 ```
 
@@ -174,7 +174,7 @@ local application
 
 不做：
 
-- 本机应用绕过 NekoLink 直接连对方设备
+- 本机应用绕过 NekoLattice Core 直接连对方设备
 - 未确认自动导入 session / skills
 - 把 token、密钥或隐私文件默认纳入同步
 
@@ -199,8 +199,8 @@ iroh 已作为第二 transport 接入 `nekodrop-network` 的 transport 抽象（
 
 完成标准：
 
-- 同一套 NekoLink session 和 bundle 能跑在 TCP 或 iroh 上。
-- 上层 NekoDrop / NekoPapa / NekoBuddy 不依赖具体 transport 细节。
+- 同一套 NekoLattice Core session 和 bundle 能跑在 TCP 或 iroh 上。
+- 上层 NekoLattice / NekoPapa / NekoBuddy 不依赖具体 transport 细节。
 - iroh 失败时能回退到明确错误或 TCP / 连接码路径。
 
 ## 暂不进入范围

@@ -1,4 +1,4 @@
-# NekoDrop 开发说明
+# NekoLattice 开发说明
 
 ## 当前状态
 
@@ -27,7 +27,7 @@
 - 网络/传输错误提示和目标地址预检
 - 传输历史持久化
 - 历史记录打开位置、重发、继续发送、删除、清空
-- NekoLink transport 抽象和 TCP 实现
+- NekoLattice Core transport 抽象和 TCP 实现
 - iroh 跨网收件：直连打洞或 n0 公共中继，设置页 off / direct / relay
 - 桌面传输 offer / accept / decline 走 encrypted `session.control`
 - encrypted session 路径的文件 payload 走加密 file frames
@@ -72,7 +72,7 @@ feat|fix|docs|chore/<topic>   从 develop 切出的短生命周期分支
 topic branch -> develop -> main -> tag / release
 ```
 
-`main` 是发布主线，必须始终保持可构建、可测试、可打包。发布 PR 从 `develop` 发起并 squash 合并；紧急修复与维护者治理文档允许独立 PR。
+`main` 是发布主线，必须始终保持可构建、可测试、可打包。仅接受 `develop` 发起的发布 PR，并保持线性历史。所有工作分支（包括紧急修复及治理文档）先向 `develop` 提 PR。
 
 `develop` 是集成分支，承接所有日常改动：Rust workspace、协议、存储、网络、服务、安全、bundle、bridge、桌面 UI 和文档。它不是草稿区，不接收没完成的半成品。
 
@@ -82,7 +82,7 @@ topic branch -> develop -> main -> tag / release
 
 ```bash
 # 在个人 Fork 中配置 upstream（首次）
-git remote add upstream https://github.com/Hisakazu333/NekoDrop.git
+git remote add upstream https://github.com/Hisakazu333/NekoLattice.git
 git fetch upstream
 git switch -c fix/transfer-timeout upstream/develop
 # ... 开发、提交 ...
@@ -90,7 +90,7 @@ git push -u origin fix/transfer-timeout
 # 向上游 develop 提交 PR；仅所有者审核合并
 ```
 
-紧急 hotfix 可以从 `main` 开分支，PR 回 `main`，合并后立刻把 `main` 同步回 `develop`。
+紧急 hotfix 也从 `develop` 开主题分支并 PR 回 `develop`，通过验证后由所有者发起 `develop` → `main` 发布 PR。
 
 每个 PR 只做一类改动。不要把 UI 大改、安全修复、大文件传输和打包发布混在一个 PR 里。提交信息使用 Conventional Commits，例如：
 
@@ -108,7 +108,7 @@ docs: add release checklist
 - 合并后的 topic branch 要删除
 - `main` / `develop` 均不得 force push；不覆盖其他贡献者的历史
 - 每周至少检查一次 `develop -> main`，有可发布改动就开 release PR
-- release PR squash 合并后由所有者创建 main → develop 同步 PR，使用 merge commit 保留祖先关系；如冲突，在同步主题分支解决后通过保留历史的合并接入。同步时保留 develop 独有的未发布提交。参见 [治理规则](../../GOVERNANCE.md)。
+- release PR squash 合并后优先在下一工作分支中同步 main 历史；包含同步的 PR 到 develop 时使用 merge commit，保留祖先关系及 develop 独有的未发布提交。不重复创建同步分支。参见 [治理规则](../../GOVERNANCE.md)。
 
 合并前至少跑：
 
@@ -190,7 +190,7 @@ nekolink-protocol/src/lib.rs
 3. 保持发现状态、错误恢复和跨 Mac / Windows 真实验证。
 4. 继续打磨可信设备发送和连接码兜底的操作路径。
 5. 收口 legacy plain 路径策略，继续补 authenticated session 的异常和兼容测试。
-6. 完善 NekoLink bundle 导入计划、冲突处理、真实上层 adapter 样例。
+6. 完善 NekoLattice bundle 导入计划、冲突处理、真实上层 adapter 样例。
 7. 打磨 local bridge 事件订阅和动作 UI，再做 iroh / Relay / P2P transport 验证。
 
 ## UI 边界

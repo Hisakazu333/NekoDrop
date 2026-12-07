@@ -1,8 +1,8 @@
 # OpenNeko 生态层
 
-NekoDrop 不是终点。
+NekoLattice 不是终点。
 
-长期目标是让 NekoLink 成为 OpenNeko 的个人设备网络底座，让用户的 Mac、Windows、手机、平板、NAS、小主机和 Agent 节点变成一个整体。
+长期目标是让 NekoLattice Core 成为 OpenNeko 的个人设备网络底座，让用户的 Mac、Windows、手机、平板、NAS、小主机和 Agent 节点变成一个整体。
 
 ## 1. 生态结构
 
@@ -13,10 +13,10 @@ OpenNeko
 NekoState
   跨设备状态同步
 
-NekoDrop
+NekoLattice
   文件互传和文件流能力
 
-NekoLink
+NekoLattice Core
   可信设备通信协议
 
 Transport
@@ -25,7 +25,7 @@ Transport
 
 ## 2. 产品关系
 
-### NekoLink
+### NekoLattice Core
 
 底层协议。
 
@@ -38,7 +38,7 @@ Transport
 - transport abstraction
 - capability negotiation
 
-### NekoDrop
+### NekoLattice
 
 第一个落地产品。
 
@@ -85,8 +85,8 @@ Transport
 用户拖文件到 Windows 设备
 
 OpenNeko 可不参与
-NekoDrop 负责文件业务
-NekoLink 负责连接和消息
+NekoLattice 负责文件业务
+NekoLattice Core 负责连接和消息
 Transport 负责网络
 ```
 
@@ -99,10 +99,10 @@ Transport 负责网络
 OpenNeko
   解析任务
 
-NekoLink
+NekoLattice Core
   定位 Mac 和 Windows
 
-NekoDrop
+NekoLattice
   负责文件流
 
 NekoState
@@ -123,19 +123,19 @@ NekoState
 OpenNeko Agent
   任务调度
 
-NekoLink
+NekoLattice Core
   指令通道
 
 NekoState
   状态同步
 
-NekoDrop
+NekoLattice
   必要时传输文件输入/输出
 ```
 
 ## 4. 手机端定位
 
-手机端不是 NekoDrop 的附属遥控器。
+手机端不是 NekoLattice 的附属遥控器。
 
 手机端是个人设备网络节点。
 
@@ -177,7 +177,7 @@ Agent 工作空间
 
 世界
   设备网络
-  NekoDrop
+  NekoLattice
   NekoState
   玩法功能
   后续生态能力
@@ -272,9 +272,9 @@ conflict policy
 
 ```text
 开源：
-  NekoLink
-  NekoDrop 基础互传
-  NekoLink SDK
+  NekoLattice Core
+  NekoLattice 基础互传
+  NekoLattice Core SDK
   协议测试
 
 可闭源：
@@ -305,13 +305,13 @@ conflict policy
 当前：
 
 ```text
-NekoDrop monorepo
+NekoLattice monorepo
 ```
 
 中期：
 
 ```text
-NekoDrop/
+NekoLattice/
   crates/nekolink-*
   apps/desktop
   apps/mobile
@@ -321,13 +321,13 @@ NekoDrop/
 
 ```text
 OpenNeko/
-  NekoLink
-  NekoDrop
+  NekoLattice Core
+  NekoLattice
   OpenNeko-Engine
   NekoState
 ```
 
-不要现在马上拆 NekoLink 仓库。
+不要现在马上拆 NekoLattice Core 仓库。
 
 先在当前仓库里孵化，等协议稳定后再拆。
 
@@ -339,7 +339,7 @@ OpenNeko/
 
 - Mac / Windows 文件互传稳定
 - 手机端可真实加入设备网络
-- NekoLink transport 可切换
+- NekoLattice Core transport 可切换
 - 可信配对和加密 session 稳定
 - OpenNeko Agent 能跨设备执行任务
 - NekoState 能同步任务状态
@@ -349,8 +349,8 @@ OpenNeko/
 一句话：
 
 ```text
-NekoLink 是地基
-NekoDrop 是第一个产品
+NekoLattice Core 是地基
+NekoLattice 是第一个产品
 NekoState 是状态层
 OpenNeko 是最终体验
 ```
