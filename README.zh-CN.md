@@ -1,5 +1,9 @@
 # NekoLattice
 
+<p align="center">
+  <img src="docs/assets/nekolattice-logo.webp" alt="NekoLattice" width="420" />
+</p>
+
 **Languages:** [English](README.md) · [简体中文](README.zh-CN.md) · [繁體中文](README.zh-TW.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Deutsch](README.de.md) · [Français](README.fr.md) · [Русский](README.ru.md) · [Español](README.es.md) · [Português (Brasil)](README.pt-BR.md)
 
 > **品牌迁移 / Renaming:** 原 NekoDrop 更名为 NekoLattice，原 NekoLink 通信底座更名为 NekoLattice Core，对外协议称 NekoLattice Protocol。品牌迁移不改变现有协议与设备身份。旧版 v0.1.1 安装包仍使用原名；GitHub 仓库已更名为 [Hisakazu333/NekoLattice](https://github.com/Hisakazu333/NekoLattice)，原仓库的发布历史与贡献记录保留。详见[迁移说明](docs/dev/BRAND_MIGRATION.md)。
