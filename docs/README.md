@@ -15,6 +15,7 @@ NekoLattice 是 NekoLattice Core 的独立桌面实现：跨设备通信、加�
 ## 开发者
 
 - [品牌迁移与兼容性](dev/BRAND_MIGRATION.md)：新品牌、旧标识保留范围及发布验收。
+- [README 多语言维护](dev/README_TRANSLATIONS.md)：十种语言入口、翻译同步与安全公告要求。
 
 - [开发指南](dev/DEVELOPMENT.md)：环境搭建、构建、测试、打包、日常流程。
 - [架构](dev/ARCHITECTURE.md)：workspace 布局与职责边界。

@@ -21,7 +21,7 @@ NekoLattice 是 Apache-2.0 开源项目，由仓库所有者 [@Hisakazu333](http
 4. 维护者检查变更，视情况邀请社区协助评审；只有所有者操作合并或关闭。
 5. 发布由所有者从 develop 向 main 发 PR，并根据验收结果决定版本和发布时间。长期愿景不代表必须接受对应功能。
 
-维护者治理文档或紧急修复可以直接向 main 提独立 PR，不直接推送 main。发布或 hotfix 合并后通过 main → develop 同步合并保存提交关系（同步 PR 使用 merge commit），不强制重置共享分支。存在冲突或未发布改动时先处理并验证差异。
+所有工作分支（包括维护者治理文档和紧急修复）均向 develop 提 PR；只有 develop 向 main 提发布 PR。仅保留 main / develop 两条长期分支，每项工作一个主题分支，合并后删除。发布后通过保留历史的同步合并接入 main（优先随下一主题分支完成），同步 PR 使用 merge commit，不使用 squash；不得强制重置共享分支。存在冲突或未发布改动时先处理并验证差异。
 
 ## 安全与信任边界
 
@@ -46,4 +46,4 @@ NekoLattice 是 Apache-2.0 开源项目，由仓库所有者 [@Hisakazu333](http
 
 ## 英文摘要
 
-Public issues, forks, discussions, reviews and pull requests are welcome. Collaboration is voluntary and unpaid. Only the repository owner, @Hisakazu333, is authorized to merge upstream pull requests, manage permissions, or authorize official releases. Ordinary contributions target develop; CI and owner review are required. Do not run untrusted fork code with privileged credentials or publish releases from contributor PRs. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
+Public issues, forks, discussions, reviews and pull requests are welcome. Collaboration is voluntary and unpaid. Only the repository owner, @Hisakazu333, is authorized to merge upstream pull requests, manage permissions, or authorize official releases. All topic PRs target develop; only develop opens release PRs to main. CI and owner review are required. Do not run untrusted fork code with privileged credentials or publish releases from contributor PRs. See [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md).
