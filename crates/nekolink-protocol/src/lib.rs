@@ -2579,6 +2579,54 @@ fn is_windows_reserved_name(segment: &str) -> bool {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TransferCompletePayload {
+    pub transfer_id: String,
+    pub verified: bool,
+    pub file_count: usize,
+    pub total_bytes: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+impl TransferCompletePayload {
+    pub fn verified(transfer_id: impl Into<String>, file_count: usize, total_bytes: u64) -> Self {
+        Self {
+            transfer_id: transfer_id.into(),
+            verified: true,
+            file_count,
+            total_bytes,
+            error: None,
+        }
+    }
+
+    pub fn failed(transfer_id: impl Into<String>, error: impl Into<String>) -> Self {
+        Self {
+            transfer_id: transfer_id.into(),
+            verified: false,
+            file_count: 0,
+            total_bytes: 0,
+            error: Some(error.into()),
+        }
+    }
+
+    pub fn validate(&self) -> Result<(), ProtocolError> {
+        validate_non_empty("transfer_id", &self.transfer_id)?;
+        if !self.verified
+            && self
+                .error
+                .as_deref()
+                .is_none_or(|value| value.trim().is_empty())
+        {
+            return Err(ProtocolError::new(
+                ErrorCode::InvalidPayload,
+                "failed transfer completion requires an error reason",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TransferDecision {
     pub accepted: bool,
     pub reason: Option<String>,

@@ -193,6 +193,8 @@ export interface DesktopRealtimeSnapshotDto {
   pending_receive_offer: PendingReceiveOfferDto | null;
   pending_pairing_request: PendingPairingRequestDto | null;
   transfer_status: TransferStatusDto | null;
+  send_transfer_status?: TransferStatusDto | null;
+  receive_transfer_status?: TransferStatusDto | null;
   discovery_status: DiscoveryStatusDto;
 }
 

@@ -1,18 +1,20 @@
+/** Provider assembly (1,000-line tier). Domain hooks manage sending, preferences and bridge operations. */
 import {
   EMPTY_TRANSFER_METRICS, TransferMetrics, BusyMode, ComposerMode, AppearanceMode,
   ReceivePolicyMode, errorMessage, normalizeReceivePolicy, readInitialAppearance,
   portFromBindAddr, buildPathPayload, uniquePaths, keepIfEqual, resetTransferMetrics, APPEARANCE_STORAGE_KEY,
-  lastPathSegment, isReceiveTransferActivePhase, isCancelMessage, copyTextToClipboard,
+  lastPathSegment, isCancelMessage, copyTextToClipboard,
   readTextSnippetAutoCopy, writeTextSnippetAutoCopy,
-  deviceIdAtDropPosition,
-  QueuedSend, QueuedSendKind, enqueueSend, dequeueSend, queuedSendLabel,
-  resumeQueuedSend as resumeQueuedEntry, saveSendQueue, loadSendQueue
+  deviceIdAtDropPosition
 } from "./helpers";
 import { useSettingsDomain } from "./settings";
 import { useComposerDomain } from "./composer";
+import { useSendDomain } from "./send";
+import type { AppContextType } from "./appContextTypes";
 import { useInboxDomain } from "./inbox";
 import { useBridgeDomain } from "./bridge";
-import React, { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { readInitialLocale, translate, writeLocale, type Locale } from "../i18n";
 import { listen } from "@tauri-apps/api/event";
 import { bindWindowDragDrop } from "../dragDrop";
 import { checkForUpdate, type UpdateInfo } from "../updateCheck";
@@ -100,127 +102,7 @@ function trustedDeviceToDeviceDto(device: TrustedDeviceDto): DeviceDto {
 // Context 接口定义 / Context Interface Definition
 // ---------------------------------------------------------
 
-interface AppContextType {
-  snapshot: AppSnapshot | null;
-  selectedPaths: string[];
-  manualPaths: string;
-  manualBundleType: string;
-  manualBundleSourcePath: string;
-  manualBundleDisplayName: string;
-  manualBundleSourceApp: string;
-  createdManualBundle: ManualBundleCreateDto | null;
-  connectionCode: string;
-  receiveDir: string;
-  receivePolicy: ReceivePolicyMode;
-  bindPort: string;
-  deviceNameInput: string;
-  plan: TransferPlanDto | null;
-  scanStatus: TransferScanProgressDto | null;
-  sendReport: SendReportDto | null;
-  nearbyDevices: DeviceDto[];
-  discoveryStatus: DiscoveryStatusDto | null;
-  receiveSession: ReceiveSessionDto | null;
-  receiveDiagnostics: ReceivePortDiagnosticsDto | null;
-  receiveStatus: string | null;
-  receiveReport: ReceiveReportDto | null;
-  pendingReceiveOffer: PendingReceiveOfferDto | null;
-  pendingPairingRequest: PendingPairingRequestDto | null;
-  transferStatus: TransferStatusDto | null;
-  transfers: TransferDto[];
-  trustedDevices: TrustedDeviceDto[];
-  stagedBundles: ReceivedBundleDto[];
-  selectedTransferId: string | null;
-  selectedDeviceId: string | null;
-  selectedDeviceSnapshot: DeviceDto | null;
-  selectedDevice: DeviceDto | null;
-  connectionCodeOpen: boolean;
-  localBridgeStatus: LocalBridgeRuntimeStatusDto | null;
-  localBridgeAuthorizations: LocalBridgeAuthorizationDto[];
-  localBridgePendingActions: LocalBridgePendingActionDto[];
-  localBridgeActionResults: LocalBridgePendingActionResultDto[];
-  localBridgeCheck: string | null;
-  localBridgeAuthorizationCode: string;
-  mode: ComposerMode;
-  appearance: AppearanceMode;
-  dragActive: boolean;
-  dragDropReady: boolean;
-  busy: BusyMode | null;
-  error: string | null;
-  toast: string | null;
-  transferMetrics: TransferMetrics;
 
-  setManualPaths: (val: string) => void;
-  setManualBundleType: (val: string) => void;
-  setManualBundleDisplayName: (val: string) => void;
-  setManualBundleSourceApp: (val: string) => void;
-  setConnectionCode: (val: string) => void;
-  setBindPort: (val: string) => void;
-  setDeviceNameInput: (val: string) => void;
-  setSelectedTransferId: (val: string | null) => void;
-  setSelectedDeviceId: (val: string | null) => void;
-  setConnectionCodeOpen: (val: boolean) => void;
-  setLocalBridgeAuthorizationCode: (val: string) => void;
-  setMode: (mode: ComposerMode) => void;
-  setAppearance: (updater: AppearanceMode | ((curr: AppearanceMode) => AppearanceMode)) => void;
-  setError: (val: string | null) => void;
-  setToast: (val: string | null) => void;
-
-  refreshSnapshot: () => Promise<void>;
-  refreshReceiveState: (options?: { includeDiagnostics?: boolean; includeDirectoryState?: boolean }) => Promise<void>;
-  pickFiles: () => Promise<void>;
-  pickFolders: () => Promise<void>;
-  chooseManualBundleSourceDir: () => Promise<void>;
-  createManualBundleForSend: () => Promise<void>;
-  removePath: (path: string) => void;
-  clearQueue: () => void;
-  chooseReceiveDir: () => Promise<void>;
-  saveReceiveDir: () => Promise<void>;
-  saveReceivePort: () => Promise<void>;
-  updateReceivePolicy: (policy: ReceivePolicyMode) => Promise<void>;
-  sendLimitInput: string;
-  setSendLimitInput: (value: string) => void;
-  saveSendLimit: () => Promise<void>;
-  updateOrganizeByDevice: (enabled: boolean) => Promise<void>;
-  updateIrohReceiveMode: (mode: "off" | "direct" | "relay") => Promise<void>;
-  updateInfo: UpdateInfo | null;
-  saveDeviceName: () => Promise<void>;
-  openPath: (path: string) => Promise<void>;
-  scanPaths: (paths?: string[], manual?: string) => Promise<void>;
-  startReceive: (options?: { receiveDirOverride?: string; receivePortOverride?: number; silent?: boolean }) => Promise<void>;
-  stopReceive: () => Promise<void>;
-  sendFilesToDevice: (device: DeviceDto) => Promise<void>;
-  sendCurrentTransfer: (textSnippet?: string) => Promise<void>;
-  sendDroppedPathsTo: (device: DeviceDto, paths: string[]) => Promise<void>;
-  sendQueue: QueuedSend[];
-  pauseCurrentTransfer: () => Promise<void>;
-  resumeQueuedSendById: (id: string) => void;
-  cancelQueuedSend: (id: string) => void;
-  clearSendQueue: () => void;
-  cancelCurrentTransfer: () => Promise<void>;
-  resendTransfer: (transfer: TransferDto) => Promise<void>;
-  openTransferLocation: (transfer: TransferDto) => Promise<void>;
-  deleteTransfer: (transfer: TransferDto) => Promise<void>;
-  clearTransferHistory: () => Promise<void>;
-  requestPairing: (device: DeviceDto) => Promise<void>;
-  respondPairingRequest: (accept: boolean) => Promise<void>;
-  forgetTrustedDevice: (device: TrustedDeviceDto) => Promise<void>;
-  setTrustedDeviceAlias: (deviceId: string, alias: string) => Promise<void>;
-  autoCopyTextSnippets: boolean;
-  setTextSnippetAutoCopy: (enabled: boolean) => void;
-  respondReceiveOffer: (accept: boolean) => Promise<void>;
-  copyConnectionCode: () => Promise<void>;
-
-  // 本地桥方法 / Local Bridge Methods
-  runLocalBridgeSelfCheck: () => Promise<void>;
-  confirmLocalBridgeAuthorization: () => Promise<void>;
-  removeLocalBridgePendingAction: (action: LocalBridgePendingActionDto) => Promise<void>;
-  respondLocalBridgePendingAction: (action: LocalBridgePendingActionDto, accept: boolean) => Promise<void>;
-  revokeLocalBridgeAuthorization: (auth: LocalBridgeAuthorizationDto, scope: string) => Promise<void>;
-  pruneLocalBridgeAuthorizations: () => Promise<void>;
-  importCurrentStagedBundle: (bundle: ReceivedBundleDto, conflictStrategy?: string) => Promise<void>;
-  rollbackCurrentBundle: (bundle: ReceivedBundleDto) => Promise<void>;
-  deleteCurrentStagedBundle: (bundle: ReceivedBundleDto) => Promise<void>;
-}
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
@@ -240,6 +122,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [pendingReceiveOffer, setPendingReceiveOffer] = useState<PendingReceiveOfferDto | null>(null);
   const [pendingPairingRequest, setPendingPairingRequest] = useState<PendingPairingRequestDto | null>(null);
   const [transferStatus, setTransferStatus] = useState<TransferStatusDto | null>(null);
+  const [sendTransferStatus, setSendTransferStatus] = useState<TransferStatusDto | null>(null);
+  const [receiveTransferStatus, setReceiveTransferStatus] = useState<TransferStatusDto | null>(null);
   const [transfers, setTransfers] = useState<TransferDto[]>([]);
   const [trustedDevices, setTrustedDevices] = useState<TrustedDeviceDto[]>([]);
   const [selectedTransferId, setSelectedTransferId] = useState<string | null>(null);
@@ -248,6 +132,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [connectionCodeOpen, setConnectionCodeOpen] = useState(false);
   const [mode, setMode] = useState<ComposerMode>("send");
   const [appearance, setAppearance] = useState<AppearanceMode>(() => readInitialAppearance());
+  const [locale, setLocale] = useState<Locale>(() => readInitialLocale());
+  const t = useCallback(
+    (text: string, vars?: Record<string, string | number>) => translate(locale, text, vars),
+    [locale]
+  );
   const [autoCopyTextSnippets, setAutoCopyTextSnippetsState] = useState(() =>
     readTextSnippetAutoCopy()
   );
@@ -259,12 +148,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [transferMetrics, setTransferMetrics] = useState<TransferMetrics>(EMPTY_TRANSFER_METRICS);
-  const [sendQueue, setSendQueue] = useState<QueuedSend[]>(() => loadSendQueue());
   const [updateInfo, setUpdateInfo] = useState<UpdateInfo | null>(null);
-  const queueFlushInFlight = useRef(false);
-  const queueSeq = useRef(0);
-  // 正在发送的载荷快照：暂停时原样回队（协议断点续传，继续时接着传）
-  const activeSendRef = useRef<{ kind: QueuedSendKind; target: string; pathsText: string } | null>(null);
   const nearbyDevicesRef = useRef<DeviceDto[]>([]);
   nearbyDevicesRef.current = nearbyDevices;
 
@@ -336,18 +220,33 @@ const {
 
   const trimmedConnectionCode = connectionCode.trim();
 
-  // ---------------------------------------------------------
-  // 数据更新与事件监听 / Data Update and Event Listening
-  // ---------------------------------------------------------
+  const {
+    sendQueue, sendInFlightRef, sendCurrentTransfer, sendFilesToDevice, sendDroppedPathsTo,
+    pauseCurrentTransfer, resumeQueuedSendById, cancelQueuedSend, clearSendQueue
+  } = useSendDomain({
+    busy, transferPaths, selectedDevice,
+    connectionCode: connectionCodeOpen ? trimmedConnectionCode : "",
+    setSelectedDeviceId, setConnectionCodeOpen, setConnectionCode,
+    setBusy, setMode, setError, setToast, setSendReport, refreshTransfers,
+    cancelSend: () => cancelCurrentTransfer("send")
+  });
+
+  // Native snapshots, events and polling.
 
 
 
   useEffect(() => {
     document.documentElement.dataset.theme = appearance;
+    document.documentElement.classList.toggle("dark", appearance === "dark");
     window.localStorage.setItem(APPEARANCE_STORAGE_KEY, appearance);
   }, [appearance]);
 
   useEffect(() => {
+    writeLocale(locale);
+  }, [locale]);
+
+  useEffect(() => {
+    if (!desktopRuntime) return;
     refreshSnapshot().catch((nextError) => setError(errorMessage(nextError)));
     refreshLocalBridgeStatus().catch(() => undefined);
     refreshLocalBridgeAuthorizations().catch(() => undefined);
@@ -387,6 +286,7 @@ const {
   }, [snapshot, receiveSession]);
 
   useEffect(() => {
+    if (!desktopRuntime) return;
     const timer = window.setInterval(() => {
       const shouldRefreshDirectory =
         shouldRefreshDirectoryForMode(mode, hasActiveTransfer) &&
@@ -402,16 +302,17 @@ const {
       }
     }, REALTIME_REFRESH_INTERVAL_MS);
     return () => window.clearInterval(timer);
-  }, [hasActiveTransfer, mode]);
+  }, [desktopRuntime, hasActiveTransfer, mode]);
 
   useEffect(() => {
     const lastMode = previousMode.current;
     previousMode.current = mode;
     if (!shouldRefreshDirectoryOnModeActivation(mode, lastMode, hasActiveTransfer)) return;
     refreshDirectoryState().catch(() => undefined);
-  }, [hasActiveTransfer, mode]);
+  }, [desktopRuntime, hasActiveTransfer, mode]);
 
   useEffect(() => {
+    if (!desktopRuntime) return;
     let active = true;
     const unlistenPromise = listen<TransferScanProgressDto>("transfer_scan_progress", (event) => {
       if (!active) return;
@@ -491,7 +392,7 @@ const {
     const snippetRecords = transfers.filter(
       (transfer) =>
         transfer.direction === "receive" &&
-        (transfer.status === "succeeded" || transfer.status === "done") &&
+        ["succeeded", "done", "completed"].includes(transfer.status) &&
         transfer.file_count === 1 &&
         (transfer.root_name ?? "").toLowerCase().endsWith(".txt")
     );
@@ -586,6 +487,8 @@ const {
       setPendingReceiveOffer((current) => keepIfEqual(current, nextSnapshot.pending_receive_offer));
       setPendingPairingRequest((current) => keepIfEqual(current, nextSnapshot.pending_pairing_request));
       setTransferStatus((current) => keepIfEqual(current, nextSnapshot.transfer_status));
+      setSendTransferStatus((current) => keepIfEqual(current, nextSnapshot.send_transfer_status ?? null));
+      setReceiveTransferStatus((current) => keepIfEqual(current, nextSnapshot.receive_transfer_status ?? null));
       setDiscoveryStatus((current) => keepIfEqual(current, nextSnapshot.discovery_status));
     } finally {
       realtimeRefreshInFlight.current = false;
@@ -705,202 +608,11 @@ const {
     }
   }
 
-  // 共享发送内核：设备或连接码，直接发送与队列出队共用
-  async function runSend(kind: QueuedSendKind, target: string, pathsText: string, successToast: string) {
-    activeSendRef.current = { kind, target, pathsText };
-    setBusy("send");
-    setError(null);
-    setSendReport(null);
-    try {
-      const command = kind === "device" ? "send_paths_to_device" : "send_paths_to_code";
-      const args =
-        kind === "device"
-          ? { deviceId: target, pathsText }
-          : { connectionCode: target, pathsText };
-      const report = await invokeCommand<SendReportDto>(command, args);
-      setSendReport(report);
-      setToast(`${successToast}：${report.file_count} 个文件`);
-      await refreshTransfers();
-    } catch (nextError) {
-      setMode("send");
-      const message = errorMessage(nextError);
-      if (isCancelMessage(message)) {
-        setToast("传输已取消");
-      } else {
-        setError(message);
-      }
-      await refreshTransfers().catch(() => undefined);
-    } finally {
-      setBusy(null);
-    }
-  }
-
-  async function sendFiles() {
-    const payload = transferPaths;
-    if (payload.length === 0) {
-      setMode("send");
-      setError("未选择文件");
-      return;
-    }
-
-    await runSend("code", trimmedConnectionCode, payload.join("\n"), "发送完成");
-  }
-
-  async function sendFilesToDevice(device: DeviceDto) {
-    const payload = transferPaths;
-    if (payload.length === 0) {
-      setMode("send");
-      setError("未选择文件");
-      return;
-    }
-
-    await runSend("device", device.id, payload.join("\n"), `已发送到 ${device.name}`);
-  }
-
-  async function sendCurrentTransfer(textSnippet?: string) {
-    let payload = transferPaths;
-    if (textSnippet != null && textSnippet.trim().length > 0) {
-      try {
-        const snippetPath = await invokeCommand<string>("stage_text_snippet", {
-          text: textSnippet
-        });
-        payload = uniquePaths([snippetPath, ...payload]);
-      } catch (nextError) {
-        setError(errorMessage(nextError));
-        return;
-      }
-    }
-    if (payload.length === 0) {
-      setMode("send");
-      setError("未选择文件");
-      return;
-    }
-
-    // 解析目标：优先设备，其次连接码
-    let kind: QueuedSendKind | null = null;
-    let target = "";
-    let successToast = "";
-    if (selectedDevice) {
-      kind = "device";
-      target = selectedDevice.id;
-      successToast = `已发送到 ${selectedDevice.name}`;
-    } else if (trimmedConnectionCode.length > 0) {
-      kind = "code";
-      target = trimmedConnectionCode;
-      successToast = "发送完成";
-    } else {
-      setMode("send");
-      setError("选择目标");
-      return;
-    }
-
-    await dispatchSend(kind, target, payload.join("\n"), successToast);
-  }
-
-  // 统一发送入口：空闲直发，忙线入队（拖拽直发与组合框共用）
-  async function dispatchSend(
-    kind: QueuedSendKind,
-    target: string,
-    pathsText: string,
-    successToast: string
-  ) {
-    if (pathsText.trim().length === 0) {
-      setMode("send");
-      setError("未选择文件");
-      return;
-    }
-    if (busy !== null) {
-      queueSeq.current += 1;
-      const entry: QueuedSend = {
-        id: `queue-${Date.now()}-${queueSeq.current}`,
-        kind,
-        target,
-        pathsText,
-        label: queuedSendLabel(pathsText),
-        enqueuedAtMs: Date.now()
-      };
-      const next = enqueueSend(sendQueue, entry);
-      if (next === sendQueue) {
-        setError(`队列已满（最多 20 项）`);
-        return;
-      }
-      setSendQueue(next);
-      setToast(`已加入队列（第 ${next.length} 位）：${entry.label}`);
-      return;
-    }
-
-    await runSend(kind, target, pathsText, successToast);
-  }
-
-  // 拖文件到侧栏设备行：跳过组合框状态，直接发往该设备
-  async function sendDroppedPathsTo(device: DeviceDto, paths: string[]) {
-    const payload = uniquePaths(paths);
-    if (payload.length === 0) return;
-    setSelectedDeviceId(device.id);
-    setConnectionCodeOpen(false);
-    await dispatchSend("device", device.id, payload.join("\n"), `已发送到 ${device.name}`);
-  }
-
-  // 队列变更落盘（重启恢复）；暂停条目一并保留
-  useEffect(() => {
-    saveSendQueue(sendQueue);
-  }, [sendQueue]);
-
-  // 空闲时自动出队发送（跳过暂停条目；失败不回队，报错继续下一条）
-  useEffect(() => {
-    if (busy !== null || queueFlushInFlight.current) return;
-    const { head, rest } = dequeueSend(sendQueue);
-    if (!head) return;
-    queueFlushInFlight.current = true;
-    setSendQueue(rest);
-    void runSend(head.kind, head.target, head.pathsText, `队列发送完成（${head.label}）`).catch(() => {
-      // 失败自动重排队一次：Network 类瞬时错误常见于对端刚上线/拥塞；
-      // retryOf 计数防死循环——同一条最多自动重试 1 次，再失败就留给用户手动
-      if ((head.retryOf ?? 0) < 1) {
-        setSendQueue((current) => enqueueSend(current, { ...head, retryOf: (head.retryOf ?? 0) + 1 }));
-      }
-    }).finally(() => {
-      queueFlushInFlight.current = false;
-    });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [busy, sendQueue]);
-
-  // 暂停：取消当前发送（协议断点续传），原载荷标记为已暂停回队
-  async function pauseCurrentTransfer() {
-    const snapshot = activeSendRef.current;
-    if (!snapshot) return;
-    queueSeq.current += 1;
-    const entry: QueuedSend = {
-      id: `queue-${Date.now()}-${queueSeq.current}`,
-      kind: snapshot.kind,
-      target: snapshot.target,
-      pathsText: snapshot.pathsText,
-      label: queuedSendLabel(snapshot.pathsText),
-      enqueuedAtMs: Date.now(),
-      paused: true
-    };
-    setSendQueue((current) => enqueueSend(current, entry));
-    setToast(`已暂停：${entry.label}（继续时接着传）`);
-    await cancelCurrentTransfer();
-  }
-
-  function resumeQueuedSendById(id: string) {
-    setSendQueue((current) => resumeQueuedEntry(current, id));
-  }
-
-  function cancelQueuedSend(id: string) {
-    setSendQueue((current) => current.filter((entry) => entry.id !== id));
-  }
-
-  function clearSendQueue() {
-    setSendQueue([]);
-  }
-
-  async function cancelCurrentTransfer() {
+  async function cancelCurrentTransfer(direction: "send" | "receive") {
     setBusy("cancel-transfer");
     setError(null);
     try {
-      if (transferStatus?.direction === "receive" && isReceiveTransferActivePhase(transferStatus.phase)) {
+      if (direction === "receive") {
         await invokeCommand<void>("stop_receive_once");
         setReceiveSession(null);
         setPendingReceiveOffer(null);
@@ -910,11 +622,14 @@ const {
         await invokeCommand<void>("cancel_current_transfer");
         setToast("正在取消发送");
       }
-      await refreshReceiveState({ includeDiagnostics: true, includeDirectoryState: true });
+      await refreshReceiveState({ includeDiagnostics: true, includeDirectoryState: true }).catch(() => undefined);
+      return true;
     } catch (nextError) {
       setError(errorMessage(nextError));
+      return false;
     } finally {
-      setBusy(null);
+      // 若底层发送仍在收尾，保持忙碌态，避免队列下一项过早抢跑
+      setBusy(sendInFlightRef.current ? "send" : null);
     }
   }
 
@@ -994,6 +709,7 @@ const {
         pairing_code: trusted.pairing_code
       });
       setConnectionCodeOpen(false);
+      setConnectionCode("");
       setToast(`配对完成：${trusted.device_name} · ${trusted.pairing_code}`);
       await refreshReceiveState({ includeDirectoryState: true });
     } catch (nextError) {
@@ -1054,7 +770,10 @@ const {
     setBusy("receive");
     setError(null);
     try {
-      await invokeCommand<void>("respond_receive_offer", { accept });
+      await invokeCommand<void>("respond_receive_offer", {
+        accept,
+        transferId: pendingReceiveOffer?.transfer_id ?? null
+      });
       setPendingReceiveOffer(null);
       setToast(accept ? "已接受传输" : "已拒绝传输");
       await refreshReceiveState();
@@ -1124,6 +843,8 @@ const {
     pendingReceiveOffer,
     pendingPairingRequest,
     transferStatus,
+    sendTransferStatus,
+    receiveTransferStatus,
     transfers,
     trustedDevices,
     stagedBundles,
@@ -1140,6 +861,7 @@ const {
     localBridgeAuthorizationCode,
     mode,
     appearance,
+    locale,
     dragActive,
     dragDropReady,
     busy,
@@ -1160,6 +882,8 @@ const {
     setLocalBridgeAuthorizationCode,
     setMode,
     setAppearance,
+    setLocale,
+    t,
     setError,
     setToast,
 

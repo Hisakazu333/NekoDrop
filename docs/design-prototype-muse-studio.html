@@ -1,0 +1,1846 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NekoDrop Desktop · Muse × Studio 交互原型</title>
+  <style>
+    /* ========================================================================
+       Design System: Muse (Calm Spatial Stream & Approval Cards)
+                    × macOS Dark Studio (Tactile Floating Pills & Inspector)
+       Supports both Dark Studio (default) and Muse Light themes
+       ======================================================================== */
+    :root {
+      /* Dark Studio Theme (Default, inspired by Reference #2 + Muse flow) */
+      --backdrop: radial-gradient(circle at 20% 0%, #27253b 0%, #121318 48%, #0c0d10 100%);
+      --window-bg: #131417;
+      --window-border: rgba(255, 255, 255, 0.09);
+      --window-shadow: 0 32px 80px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.06);
+
+      --surface-1: #1a1b20;      /* Floating sidebar / inspector / cards */
+      --surface-2: #22242b;      /* Inner slots / pills / inputs */
+      --surface-3: #2b2d36;      /* Hover / active pills */
+      --surface-approval: #1e2027;
+      --hairline: rgba(255, 255, 255, 0.075);
+      --hairline-strong: rgba(255, 255, 255, 0.13);
+
+      --text-1: #f4f5f8;
+      --text-2: #a0a4b2;
+      --text-3: #6c7080;
+
+      /* Accent: Studio Violet-Indigo + Muse Vivid Action Blue */
+      --accent: #7c6df7;
+      --accent-soft: rgba(124, 109, 247, 0.16);
+      --action-blue: #3b7bff;
+      --action-blue-hover: #2c6df5;
+      --action-blue-soft: rgba(59, 123, 255, 0.15);
+
+      --ok: #2dd48f;
+      --ok-soft: rgba(45, 212, 143, 0.14);
+      --warn: #f5a524;
+      --warn-soft: rgba(245, 165, 36, 0.15);
+      --danger: #f05a65;
+      --danger-soft: rgba(240, 90, 101, 0.14);
+
+      --shadow-card: 0 8px 28px rgba(0, 0, 0, 0.32), 0 1px 2px rgba(0, 0, 0, 0.4);
+      --shadow-float: 0 14px 36px rgba(0, 0, 0, 0.48), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      --radius-window: 22px;
+      --radius-panel: 18px;
+      --radius-card: 20px;
+      --radius-slot: 14px;
+      --radius-pill: 999px;
+
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "Segoe UI", sans-serif;
+      --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, Menlo, monospace;
+      --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    html[data-theme="light"] {
+      /* Muse Crisp Light Theme (inspired by Reference #1) */
+      --backdrop: radial-gradient(circle at 20% 0%, #e7ecff 0%, #eef1f7 52%, #e6e9f0 100%);
+      --window-bg: #f8f9fb;
+      --window-border: rgba(15, 23, 42, 0.08);
+      --window-shadow: 0 28px 70px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.06);
+
+      --surface-1: #ffffff;
+      --surface-2: #f1f3f6;
+      --surface-3: #e7eaf0;
+      --surface-approval: #ffffff;
+      --hairline: rgba(15, 23, 42, 0.065);
+      --hairline-strong: rgba(15, 23, 42, 0.12);
+
+      --text-1: #111318;
+      --text-2: #5b6170;
+      --text-3: #8c93a3;
+
+      --accent: #635bff;
+      --accent-soft: rgba(99, 91, 255, 0.12);
+      --action-blue: #2563eb;
+      --action-blue-hover: #1d4ed8;
+      --action-blue-soft: rgba(37, 99, 235, 0.11);
+
+      --ok: #10b981;
+      --ok-soft: rgba(16, 185, 129, 0.12);
+      --warn: #d97706;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --danger: #e11d48;
+      --danger-soft: rgba(225, 29, 72, 0.1);
+
+      --shadow-card: 0 6px 24px rgba(15, 23, 42, 0.06), 0 1px 3px rgba(15, 23, 42, 0.04);
+      --shadow-float: 0 16px 40px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(15, 23, 42, 0.06);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--backdrop);
+      color: var(--text-1);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px 64px;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.3s var(--ease), color 0.25s var(--ease);
+    }
+
+    button {
+      font-family: inherit;
+      color: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* ---------- Desktop Window Frame ---------- */
+    .desktop-window {
+      width: 100%;
+      max-width: 1240px;
+      height: min(820px, calc(100vh - 96px));
+      min-height: 640px;
+      background: var(--window-bg);
+      border-radius: var(--radius-window);
+      border: 1px solid var(--window-border);
+      box-shadow: var(--window-shadow);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      transition: background 0.25s var(--ease), border-color 0.25s var(--ease);
+    }
+
+    /* ---------- Top Floating Chrome (Studio + Muse Presence Pill) ---------- */
+    .topbar {
+      height: 60px;
+      padding: 0 16px;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 20;
+    }
+
+    .topbar-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .traffic-lights {
+      display: flex;
+      gap: 7px;
+      padding: 0 4px 0 2px;
+    }
+    .tl {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      opacity: 0.85;
+    }
+    .tl.red { background: #ff5f57; }
+    .tl.yellow { background: #febc2e; }
+    .tl.green { background: #28c840; }
+
+    .pill-icon-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-2);
+      transition: all 0.16s var(--ease);
+    }
+    .pill-icon-btn:hover {
+      background: var(--surface-3);
+      color: var(--text-1);
+    }
+    .pill-icon-btn.is-active {
+      background: var(--surface-3);
+      color: var(--text-1);
+      border-color: var(--hairline-strong);
+    }
+
+    .brand-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      margin-left: 2px;
+    }
+    .brand-title {
+      font-size: 13.5px;
+      font-weight: 650;
+      letter-spacing: -0.01em;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+      box-shadow: 0 0 8px var(--ok);
+    }
+
+    /* Muse Center Presence Pill */
+    .presence-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 14px 5px 6px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+      box-shadow: var(--shadow-card);
+      transition: all 0.2s var(--ease);
+    }
+    .presence-pill:hover {
+      border-color: var(--hairline-strong);
+      transform: translateY(-1px);
+    }
+    .neko-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #9d8cff 0%, #5b7cfa 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.35);
+      flex-shrink: 0;
+    }
+    .presence-text {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      font-weight: 550;
+    }
+    .presence-badge {
+      font-size: 11px;
+      font-weight: 650;
+      padding: 2px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--action-blue-soft);
+      color: var(--action-blue);
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .presence-badge.is-ok {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .pill-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 3px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+    }
+    .pill-btn {
+      height: 28px;
+      padding: 0 12px;
+      border-radius: var(--radius-pill);
+      font-size: 12px;
+      font-weight: 550;
+      color: var(--text-2);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.15s var(--ease);
+    }
+    .pill-btn:hover {
+      color: var(--text-1);
+      background: var(--surface-2);
+    }
+    .pill-btn.is-primary {
+      background: var(--surface-2);
+      color: var(--text-1);
+    }
+    .pill-btn.is-accent {
+      background: var(--action-blue);
+      color: #fff;
+    }
+    .pill-btn.is-accent:hover {
+      background: var(--action-blue-hover);
+      color: #fff;
+    }
+
+    /* ---------- Main Workspace Grid ---------- */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      gap: 12px;
+      padding: 0 14px 14px;
+      position: relative;
+    }
+
+    /* ---------- Left Floating Sidebar (Devices + Nav) ---------- */
+    .sidebar {
+      width: 244px;
+      flex-shrink: 0;
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-panel);
+      display: flex;
+      flex-direction: column;
+      padding: 12px;
+      gap: 10px;
+      transition: width 0.24s var(--ease), opacity 0.2s var(--ease), padding 0.24s var(--ease), margin 0.24s var(--ease);
+      overflow: hidden;
+    }
+    .sidebar.is-collapsed {
+      width: 0;
+      padding: 0;
+      margin-right: -12px;
+      opacity: 0;
+      border-color: transparent;
+      pointer-events: none;
+    }
+
+    .sidebar-section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 6px 2px;
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-3);
+    }
+
+    .device-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .device-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 13px;
+      border: 1px solid transparent;
+      transition: all 0.16s var(--ease);
+      text-align: left;
+      width: 100%;
+      position: relative;
+    }
+    .device-item:hover {
+      background: var(--surface-2);
+    }
+    .device-item.is-selected {
+      background: var(--surface-2);
+      border-color: var(--hairline-strong);
+    }
+    .device-item.is-drop-over {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      transform: scale(1.01);
+    }
+    .device-item.is-offline {
+      opacity: 0.55;
+    }
+
+    .dev-avatar {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      position: relative;
+      flex-shrink: 0;
+    }
+    .dev-dot {
+      position: absolute;
+      right: -2px;
+      bottom: -2px;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid var(--surface-1);
+      background: var(--text-3);
+    }
+    .dev-dot.online { background: var(--ok); }
+
+    .dev-info {
+      flex: 1;
+      min-width: 0;
+    }
+    .dev-name {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .dev-sub {
+      font-size: 11.5px;
+      color: var(--text-2);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 1px;
+    }
+
+    .drop-hint-bar {
+      padding: 8px 10px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      font-size: 11.5px;
+      color: var(--text-2);
+      text-align: center;
+      border: 1px dashed var(--hairline-strong);
+    }
+
+    /* Muse Bottom Dock mapped to Sidebar Footer */
+    .nav-dock {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 4px;
+      border-radius: 14px;
+      background: var(--surface-2);
+    }
+    .nav-dock-btn {
+      height: 34px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-2);
+      font-size: 15px;
+      transition: all 0.15s var(--ease);
+    }
+    .nav-dock-btn:hover { color: var(--text-1); }
+    .nav-dock-btn.is-active {
+      background: var(--surface-1);
+      color: var(--text-1);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+    }
+
+    /* ---------- Center Stage (Muse Activity Stream + Unified Composer) ---------- */
+    .stage {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      border-radius: var(--radius-panel);
+      background: var(--window-bg);
+    }
+
+    .stage-scroll {
+      flex: 1;
+      overflow-y: auto;
+      padding: 6px 14px 104px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      max-width: 700px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .stage-context-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 4px 2px;
+    }
+    .stage-context-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .channel-chip {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-2);
+      color: var(--text-2);
+    }
+
+    /* Muse Approval Card (Reference #1 Right Screen) */
+    .approval-card {
+      background: var(--surface-approval);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-card);
+      padding: 18px 20px;
+      box-shadow: var(--shadow-card);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      animation: cardIn 0.25s var(--ease);
+    }
+    .approval-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .approval-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11.5px;
+      font-weight: 650;
+      color: var(--action-blue);
+      background: var(--action-blue-soft);
+      padding: 3px 10px;
+      border-radius: var(--radius-pill);
+    }
+    .approval-id {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-3);
+    }
+    .approval-head {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+    }
+    .approval-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      flex-shrink: 0;
+    }
+    .approval-title {
+      font-size: 15px;
+      font-weight: 650;
+      line-height: 1.35;
+      letter-spacing: -0.01em;
+    }
+    .approval-desc {
+      font-size: 12.5px;
+      color: var(--text-2);
+      margin-top: 3px;
+      line-height: 1.45;
+    }
+
+    /* Embedded Info Slot (Muse Visa/Stripe Row) */
+    .info-slot {
+      background: var(--surface-2);
+      border-radius: var(--radius-slot);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .slot-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+    .slot-badge {
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--surface-1);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-1);
+      border: 1px solid var(--hairline);
+      flex-shrink: 0;
+    }
+    .slot-meta {
+      min-width: 0;
+    }
+    .slot-main {
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .slot-sub {
+      font-size: 11.5px;
+      color: var(--ok);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      margin-top: 2px;
+    }
+    .slot-size {
+      font-family: var(--font-mono);
+      font-size: 13.5px;
+      font-weight: 700;
+      color: var(--text-1);
+      flex-shrink: 0;
+    }
+
+    .approval-actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+    .btn-pill-lg {
+      height: 40px;
+      border-radius: var(--radius-pill);
+      font-size: 13.5px;
+      font-weight: 600;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: all 0.16s var(--ease);
+    }
+    .btn-pill-lg.secondary {
+      background: var(--surface-2);
+      color: var(--text-1);
+    }
+    .btn-pill-lg.secondary:hover {
+      background: var(--surface-3);
+    }
+    .btn-pill-lg.primary {
+      background: var(--action-blue);
+      color: #fff;
+      box-shadow: 0 4px 14px rgba(59, 123, 255, 0.32);
+    }
+    .btn-pill-lg.primary:hover {
+      background: var(--action-blue-hover);
+      transform: translateY(-1px);
+    }
+
+    /* Muse Embedded Execution / Transfer Card (Reference #1 Left Screen) */
+    .stream-card {
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-card);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      animation: cardIn 0.25s var(--ease);
+    }
+    .stream-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .stream-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      background: var(--accent-soft);
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .stream-icon.is-recv {
+      background: var(--ok-soft);
+      color: var(--ok);
+    }
+    .stream-titles {
+      flex: 1;
+      min-width: 0;
+    }
+    .stream-title {
+      font-size: 13.5px;
+      font-weight: 650;
+    }
+    .stream-sub {
+      font-size: 12px;
+      color: var(--text-2);
+      margin-top: 1px;
+    }
+    .stream-metric {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      background: var(--surface-2);
+      padding: 4px 10px;
+      border-radius: var(--radius-pill);
+    }
+
+    /* Progress Bar + 3-Step Protocol Ack (Visualizing Bug #01 Fix) */
+    .progress-box {
+      background: var(--surface-2);
+      border-radius: var(--radius-slot);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .progress-file-row {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 550;
+    }
+    .progress-track {
+      height: 6px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--action-blue));
+      transition: width 0.35s var(--ease);
+    }
+    .progress-fill.is-recv {
+      background: linear-gradient(90deg, #10b981, #2dd48f);
+    }
+    .protocol-steps {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text-3);
+    }
+    .p-step {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-1);
+    }
+    .p-step.is-done { color: var(--ok); }
+    .p-step.is-active {
+      color: var(--text-1);
+      background: var(--accent-soft);
+      font-weight: 600;
+    }
+
+    .stream-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-soft {
+      height: 32px;
+      padding: 0 14px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-2);
+      font-size: 12.5px;
+      font-weight: 550;
+      color: var(--text-1);
+      transition: background 0.15s var(--ease);
+    }
+    .btn-soft:hover { background: var(--surface-3); }
+    .btn-soft.is-danger { color: var(--danger); }
+    .btn-soft.is-danger:hover { background: var(--danger-soft); }
+    .btn-soft.is-full { flex: 1; }
+
+    /* Sent Text Bubble (Muse User Bubble DNA) */
+    .text-bubble-row {
+      display: flex;
+      justify-content: flex-end;
+      animation: cardIn 0.2s var(--ease);
+    }
+    .text-bubble {
+      max-width: 78%;
+      background: var(--action-blue);
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 18px 18px 6px 18px;
+      font-size: 13.5px;
+      line-height: 1.45;
+      box-shadow: 0 4px 14px rgba(59, 123, 255, 0.24);
+    }
+    .text-bubble-meta {
+      font-size: 11px;
+      opacity: 0.78;
+      margin-top: 4px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 6px;
+    }
+
+    /* ---------- Bottom Floating Composer Pill (Muse DNA) ---------- */
+    .composer-wrap {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 14px;
+      display: flex;
+      justify-content: center;
+      padding: 0 16px;
+      pointer-events: none;
+    }
+    .composer-pill {
+      pointer-events: auto;
+      width: 100%;
+      max-width: 672px;
+      background: var(--surface-1);
+      border: 1px solid var(--hairline-strong);
+      border-radius: var(--radius-pill);
+      padding: 6px 7px 6px 8px;
+      box-shadow: var(--shadow-float);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      position: relative;
+    }
+    .plus-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--surface-2);
+      color: var(--text-1);
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.16s var(--ease);
+    }
+    .plus-btn:hover { background: var(--surface-3); transform: rotate(90deg); }
+
+    .composer-input {
+      flex: 1;
+      border: none;
+      background: transparent;
+      color: var(--text-1);
+      font-size: 13.5px;
+      outline: none;
+      padding: 6px 4px;
+    }
+    .composer-input::placeholder { color: var(--text-3); }
+
+    .target-chip {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-2);
+      background: var(--surface-2);
+      padding: 5px 10px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+    .send-arrow-btn {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: var(--action-blue);
+      color: #fff;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      transition: transform 0.14s var(--ease), opacity 0.14s;
+    }
+    .send-arrow-btn:hover { transform: scale(1.06); }
+
+    /* + Action Popover */
+    .plus-menu {
+      position: absolute;
+      left: 0;
+      bottom: 54px;
+      width: 248px;
+      background: var(--surface-1);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 16px;
+      padding: 6px;
+      box-shadow: var(--shadow-float);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 40;
+    }
+    .plus-menu.is-open { display: flex; animation: cardIn 0.16s var(--ease); }
+    .plus-menu-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 10px;
+      border-radius: 11px;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: left;
+      transition: background 0.14s;
+    }
+    .plus-menu-item:hover { background: var(--surface-2); }
+    .plus-menu-item small {
+      display: block;
+      font-size: 11px;
+      color: var(--text-3);
+      font-weight: 400;
+    }
+
+    /* ---------- Right Floating Inspector Card (Reference #2 Right Panel DNA) ---------- */
+    .inspector {
+      width: 306px;
+      flex-shrink: 0;
+      background: var(--surface-1);
+      border: 1px solid var(--hairline);
+      border-radius: var(--radius-panel);
+      display: flex;
+      flex-direction: column;
+      padding: 14px;
+      gap: 14px;
+      overflow-y: auto;
+      transition: width 0.24s var(--ease), opacity 0.2s var(--ease), padding 0.24s var(--ease), margin 0.24s var(--ease);
+    }
+    .inspector.is-collapsed {
+      width: 0;
+      padding: 0;
+      margin-left: -12px;
+      opacity: 0;
+      border-color: transparent;
+      pointer-events: none;
+    }
+
+    .inspector-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .inspector-head h3 {
+      font-size: 14px;
+      font-weight: 650;
+    }
+
+    /* Reference #2 Segmented Control */
+    .seg-control {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      padding: 4px;
+      background: var(--surface-2);
+      border-radius: 12px;
+    }
+    .seg-btn {
+      padding: 7px 8px;
+      border-radius: 9px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-2);
+      transition: all 0.15s var(--ease);
+    }
+    .seg-btn.is-active {
+      background: var(--surface-3);
+      color: var(--text-1);
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+    }
+    html[data-theme="light"] .seg-btn.is-active {
+      background: var(--surface-1);
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
+    }
+
+    .ins-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .ins-label {
+      font-size: 11px;
+      font-weight: 650;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      color: var(--text-3);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .ins-label button {
+      font-size: 11px;
+      color: var(--accent);
+      font-weight: 600;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+
+    .queue-item {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .queue-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .queue-name {
+      font-size: 12.5px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .q-pill {
+      font-size: 10.5px;
+      font-weight: 650;
+      padding: 2px 7px;
+      border-radius: var(--radius-pill);
+      flex-shrink: 0;
+    }
+    .q-pill.paused { background: var(--warn-soft); color: var(--warn); }
+    .q-pill.waiting { background: var(--surface-3); color: var(--text-2); }
+    .queue-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-3);
+    }
+    .q-actions {
+      display: flex;
+      gap: 6px;
+    }
+    .q-btn {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: var(--radius-pill);
+      background: var(--surface-1);
+      color: var(--text-1);
+      border: 1px solid var(--hairline);
+    }
+    .q-btn.resume {
+      background: var(--accent);
+      color: #fff;
+      border-color: transparent;
+    }
+
+    /* Reference #2 Tactile Toggle Switch & Slider */
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 6px 2px;
+    }
+    .toggle-row span {
+      font-size: 13px;
+      font-weight: 500;
+    }
+    .toggle-row small {
+      display: block;
+      font-size: 11px;
+      color: var(--text-3);
+    }
+    .switch {
+      width: 40px;
+      height: 22px;
+      border-radius: 999px;
+      background: var(--surface-3);
+      position: relative;
+      transition: background 0.18s var(--ease);
+      flex-shrink: 0;
+    }
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.18s var(--ease);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+    .switch.is-on { background: var(--accent); }
+    .switch.is-on::after { transform: translateX(18px); }
+
+    .slider-card {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+    .slider-head b {
+      color: var(--accent);
+      font-family: var(--font-mono);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+      cursor: pointer;
+    }
+
+    /* ---------- Connection Code Floating Popover ---------- */
+    .code-popover {
+      position: absolute;
+      top: 56px;
+      right: 16px;
+      width: 340px;
+      background: var(--surface-1);
+      border: 1px solid var(--hairline-strong);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: var(--shadow-float);
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 50;
+    }
+    .code-popover.is-open { display: flex; animation: cardIn 0.18s var(--ease); }
+    .code-box {
+      background: var(--surface-2);
+      border-radius: 12px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      text-align: left;
+      border: 1px solid transparent;
+      transition: border-color 0.15s;
+    }
+    .code-box:hover { border-color: var(--accent); }
+    .code-box-label {
+      font-size: 11px;
+      font-weight: 650;
+      color: var(--text-3);
+      display: flex;
+      justify-content: space-between;
+    }
+    .code-box code {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-1);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* ---------- Toast ---------- */
+    .toast {
+      position: absolute;
+      top: 66px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: var(--text-1);
+      color: var(--window-bg);
+      padding: 8px 16px;
+      border-radius: var(--radius-pill);
+      font-size: 12.5px;
+      font-weight: 600;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.2s var(--ease);
+      z-index: 80;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+    }
+    .toast.is-show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* ---------- Prototype Control Bar (Outside Desktop Window) ---------- */
+    .proto-bar {
+      position: fixed;
+      bottom: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(20, 21, 26, 0.88);
+      backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: var(--radius-pill);
+      padding: 5px 8px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: #e4e6ef;
+      font-size: 12px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4);
+      z-index: 100;
+    }
+    .proto-bar span {
+      color: #8f94a8;
+      padding: 0 8px;
+      font-weight: 600;
+    }
+    .proto-btn {
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      background: rgba(255, 255, 255, 0.08);
+      color: #f4f5f8;
+      font-size: 11.5px;
+      font-weight: 550;
+      transition: background 0.15s;
+    }
+    .proto-btn:hover { background: rgba(255, 255, 255, 0.18); }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(8px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="desktop-window" id="appWindow">
+    <!-- Top Floating Chrome -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <div class="traffic-lights" aria-hidden="true">
+          <span class="tl red"></span>
+          <span class="tl yellow"></span>
+          <span class="tl green"></span>
+        </div>
+        <button class="pill-icon-btn is-active" id="toggleSidebarBtn" title="收起/展开设备栏">☰</button>
+        <div class="brand-meta">
+          <div class="brand-title">NekoDrop</div>
+          <div class="brand-sub"><i class="live-dot"></i> 收件已开启 · 局域网 + iroh</div>
+        </div>
+      </div>
+
+      <!-- Muse Center Presence Pill -->
+      <button class="presence-pill" id="presencePill" title="点击聚焦待审批项">
+        <span class="neko-avatar">🐾</span>
+        <span class="presence-text">
+          <span>MacBook Pro</span>
+          <span class="presence-badge" id="presenceBadge">Needs approval · 2</span>
+        </span>
+      </button>
+
+      <div class="topbar-right">
+        <div class="pill-group">
+          <button class="pill-btn is-primary" id="codePopoverBtn">🔗 连接码</button>
+          <button class="pill-btn" id="themeBtn">☀️ 浅色</button>
+        </div>
+        <button class="pill-icon-btn is-active" id="toggleInspectorBtn" title="收起/展开右侧检查器">◫</button>
+      </div>
+    </header>
+
+    <!-- Connection Code Popover -->
+    <div class="code-popover" id="codePopover">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="font-size:13.5px;">本机收件连接码</strong>
+        <span style="font-size:11px;color:var(--ok);font-weight:600;">● 监听中 :45821</span>
+      </div>
+      <button class="code-box" data-copy="nekodrop-v1;tcp=192.168.1.24:45821;name=MacBook%20Pro">
+        <span class="code-box-label"><span>局域网直连 (TCP)</span><span style="color:var(--accent)">点击复制</span></span>
+        <code>nekodrop-v1;tcp=192.168.1.24:45821;name=MacBook%20Pro</code>
+      </button>
+      <button class="code-box" data-copy="nekodrop-v1;transport=iroh;node=8a7f31e2c9...4b90;mode=direct">
+        <span class="code-box-label"><span>跨网穿透 (iroh QUIC)</span><span style="color:var(--accent)">点击复制</span></span>
+        <code>nekodrop-v1;transport=iroh;node=8a7f31e2c9...4b90</code>
+      </button>
+    </div>
+
+    <!-- Main 3-Column Floating Workspace -->
+    <div class="workspace">
+      <!-- Left Floating Sidebar -->
+      <aside class="sidebar" id="sidebar">
+        <div class="sidebar-section-head">
+          <span>设备与通道</span>
+          <span style="color:var(--ok)">2 在线</span>
+        </div>
+
+        <div class="device-list" id="deviceList">
+          <button class="device-item is-selected" data-device="MacBook Air" data-sub="192.168.1.18 · 已配对">
+            <span class="dev-avatar" style="background:linear-gradient(135deg,#5b7cfa,#7c6df7)">M<i class="dev-dot online"></i></span>
+            <div class="dev-info">
+              <div class="dev-name">MacBook Air</div>
+              <div class="dev-sub">192.168.1.18 · 已配对</div>
+            </div>
+          </button>
+
+          <button class="device-item" data-device="Windows 台式机" data-sub="192.168.1.42 · 已配对">
+            <span class="dev-avatar" style="background:linear-gradient(135deg,#0ea5e9,#2563eb)">W<i class="dev-dot online"></i></span>
+            <div class="dev-info">
+              <div class="dev-name">Windows 台式机</div>
+              <div class="dev-sub">192.168.1.42 · 已配对</div>
+            </div>
+          </button>
+
+          <button class="device-item is-offline" data-device="书房 iMac" data-sub="已配对 · 当前离线">
+            <span class="dev-avatar" style="background:linear-gradient(135deg,#64748b,#475569)">S<i class="dev-dot"></i></span>
+            <div class="dev-info">
+              <div class="dev-name">书房 iMac</div>
+              <div class="dev-sub">已配对 · 当前离线</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="drop-hint-bar">拖文件到任意设备行松手即发</div>
+
+        <!-- Bottom Navigation Dock -->
+        <nav class="nav-dock" aria-label="主导航">
+          <button class="nav-dock-btn is-active" title="动态流">💬</button>
+          <button class="nav-dock-btn" title="设备管理" onclick="showToast('原型视图：设备管理页')">💻</button>
+          <button class="nav-dock-btn" title="传输历史" onclick="showToast('原型视图：传输历史页')">🕘</button>
+          <button class="nav-dock-btn" title="系统设置" onclick="showToast('原型视图：系统设置页')">⚙️</button>
+        </nav>
+      </aside>
+
+      <!-- Center Stage: Muse Stream + Approval Cards -->
+      <main class="stage">
+        <div class="stage-scroll" id="stream">
+          <div class="stage-context-bar">
+            <div class="stage-context-title">
+              <span id="stageTargetTitle">与 MacBook Air 的传输流</span>
+              <span class="channel-chip">已认证加密 · XChaCha20</span>
+            </div>
+            <span style="font-size:11.5px;color:var(--text-3)">独立收发状态机</span>
+          </div>
+
+          <!-- Approval Card 1: Incoming Transfer (Bound to Transfer ID) -->
+          <section class="approval-card" id="approval-offer">
+            <div class="approval-top">
+              <span class="approval-tag">● Needs approval · 来件确认</span>
+              <span class="approval-id">ID: tr_9f2a81</span>
+            </div>
+            <div class="approval-head">
+              <div class="approval-icon">📦</div>
+              <div>
+                <div class="approval-title">Windows 台式机 想发送「design-assets-v2.zip」</div>
+                <div class="approval-desc">确认后将写入本地接收目录，并在落盘与 SHA-256 校验通过后向对方返回最终确认。</div>
+              </div>
+            </div>
+            <div class="info-slot">
+              <div class="slot-left">
+                <span class="slot-badge">LAN</span>
+                <div class="slot-meta">
+                  <div class="slot-main">3 个文件 · 支持断点续传</div>
+                  <div class="slot-sub">✓ 已认证加密会话 · 长期公钥匹配</div>
+                </div>
+              </div>
+              <div class="slot-size">1.24 GB</div>
+            </div>
+            <div class="approval-actions">
+              <button class="btn-pill-lg secondary" onclick="handleApproval('approval-offer', false)">拒绝</button>
+              <button class="btn-pill-lg primary" onclick="handleApproval('approval-offer', true)">允许接收</button>
+            </div>
+          </section>
+
+          <!-- Approval Card 2: Unified Local Bridge / Bundle Approval -->
+          <section class="approval-card" id="approval-bridge">
+            <div class="approval-top">
+              <span class="approval-tag">● Needs approval · Local Bridge</span>
+              <span class="approval-id">bundle_123456</span>
+            </div>
+            <div class="approval-head">
+              <div class="approval-icon">🧩</div>
+              <div>
+                <div class="approval-title">OpenNeko 请求导入 Skill 资料包「voice_transcribe」</div>
+                <div class="approval-desc">仅写入本机导入区（create_only），不含密钥或隐私配置，导入后支持一键回滚。</div>
+              </div>
+            </div>
+            <div class="info-slot">
+              <div class="slot-left">
+                <span class="slot-badge">SKILL</span>
+                <div class="slot-meta">
+                  <div class="slot-main">manifest.json + content.bin</div>
+                  <div class="slot-sub">✓ 来源：已认证加密传输 · 无冲突</div>
+                </div>
+              </div>
+              <div class="slot-size">28 KB</div>
+            </div>
+            <div class="approval-actions">
+              <button class="btn-pill-lg secondary" onclick="handleApproval('approval-bridge', false)">拒绝</button>
+              <button class="btn-pill-lg primary" onclick="handleApproval('approval-bridge', true)">确认导入</button>
+            </div>
+          </section>
+
+          <!-- Live Sending Card (Independent Send Track + Receiver Final Ack Phase) -->
+          <section class="stream-card" id="activeSendCard">
+            <div class="stream-head">
+              <div class="stream-icon">↑</div>
+              <div class="stream-titles">
+                <div class="stream-title" id="sendCardTitle">正在发送至 MacBook Air</div>
+                <div class="stream-sub">NekoDrop_0.1.2_aarch64.dmg · 局域网直连</div>
+              </div>
+              <div class="stream-metric" id="sendSpeedText">64.8 MB/s · 剩 12 秒</div>
+            </div>
+
+            <div class="progress-box">
+              <div class="progress-file-row">
+                <span>186.4 MB / 294.0 MB</span>
+                <span id="sendPctText">63%</span>
+              </div>
+              <div class="progress-track">
+                <div class="progress-fill" id="sendProgressFill" style="width:63%"></div>
+              </div>
+              <div class="protocol-steps">
+                <span class="p-step is-done">✓ 会话认证</span>
+                <span>→</span>
+                <span class="p-step is-active" id="stepSending">● 加密帧传输</span>
+                <span>→</span>
+                <span class="p-step" id="stepAck">等待对方校验落盘</span>
+              </div>
+            </div>
+
+            <div class="stream-footer">
+              <button class="btn-soft is-full" id="pauseSendBtn">暂停（保留断点）</button>
+              <button class="btn-soft is-danger" id="cancelSendBtn">取消</button>
+            </div>
+          </section>
+
+          <!-- Sample Text Bubble -->
+          <div class="text-bubble-row">
+            <div class="text-bubble">
+              刚把 v0.1.2 的安装包发你了，收完帮我测下跨网 iroh 续传。
+              <div class="text-bubble-meta"><span>已自动写入对方剪贴板</span><span>12:38</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Floating Composer Pill -->
+        <div class="composer-wrap">
+          <div class="composer-pill">
+            <button class="plus-btn" id="plusBtn" title="添加文件、资料包或连接码">+</button>
+            <div class="plus-menu" id="plusMenu">
+              <button class="plus-menu-item" onclick="simulateNewSend()">
+                <span>📄</span>
+                <div>选择文件 / 文件夹<small>直接发送或加入待发队列</small></div>
+              </button>
+              <button class="plus-menu-item" onclick="showToast('打开资料包打包面板 (Skill / Session / Workspace)')">
+                <span>📦</span>
+                <div>从目录打包资料包<small>自动生成 manifest 与 SHA-256</small></div>
+              </button>
+              <button class="plus-menu-item" onclick="showToast('粘贴局域网或 iroh 跨网连接码发送')">
+                <span>🔗</span>
+                <div>通过连接码发送<small>对方不在附近列表时使用</small></div>
+              </button>
+            </div>
+            <input class="composer-input" id="composerInput" type="text" placeholder="输入文本 ⌘↩ 直发，或点 + 选文件 / 资料包…" />
+            <span class="target-chip" id="composerTarget">→ MacBook Air</span>
+            <button class="send-arrow-btn" id="sendTextBtn" title="发送文本">↑</button>
+          </div>
+        </div>
+      </main>
+
+      <!-- Right Floating Inspector (Reference #2 Right Panel DNA) -->
+      <aside class="inspector" id="inspector">
+        <div class="inspector-head">
+          <h3>控制中心</h3>
+          <span style="font-size:11px;color:var(--text-3)">v0.1.2-preview</span>
+        </div>
+
+        <div class="seg-control">
+          <button class="seg-btn is-active" data-tab="queue">发送队列 (2)</button>
+          <button class="seg-btn" data-tab="policy">传输策略</button>
+        </div>
+
+        <!-- Tab 1: Queue -->
+        <div id="tab-queue" style="display:flex;flex-direction:column;gap:12px;">
+          <div class="ins-group">
+            <div class="ins-label">
+              <span>待发队列（持久化）</span>
+              <button onclick="addMockQueueItem()">+ 模拟入队</button>
+            </div>
+            <div id="queueList" style="display:flex;flex-direction:column;gap:8px;">
+              <div class="queue-item" id="q-1">
+                <div class="queue-top">
+                  <span class="queue-name">ios-recordings-raw.tar</span>
+                  <span class="q-pill paused">已暂停</span>
+                </div>
+                <div class="queue-bottom">
+                  <span>→ MacBook Air · 42%</span>
+                  <div class="q-actions">
+                    <button class="q-btn resume" onclick="resumeQueueItem('q-1')">继续</button>
+                    <button class="q-btn" onclick="removeQueueItem('q-1')">移除</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="queue-item" id="q-2">
+                <div class="queue-top">
+                  <span class="queue-name">workspace-snapshot (4 项)</span>
+                  <span class="q-pill waiting">等待中</span>
+                </div>
+                <div class="queue-bottom">
+                  <span>→ Windows 台式机</span>
+                  <div class="q-actions">
+                    <button class="q-btn" onclick="removeQueueItem('q-2')">移除</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="ins-group">
+            <div class="ins-label"><span>收发通道状态</span></div>
+            <div class="queue-item">
+              <div style="display:flex;justify-content:space-between;font-size:12px;">
+                <span style="color:var(--text-2)">发送槽 (Send)</span>
+                <span style="color:var(--accent);font-weight:600;">进行中 · 63%</span>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;">
+                <span style="color:var(--text-2)">接收槽 (TCP / iroh)</span>
+                <span style="color:var(--ok);font-weight:600;">空闲 · 隔离锁</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 2: Tactile Policy Controls (Reference #2 DNA) -->
+        <div id="tab-policy" style="display:none;flex-direction:column;gap:12px;">
+          <div class="ins-group">
+            <div class="ins-label"><span>接收策略</span></div>
+            <div class="seg-control" style="grid-template-columns:repeat(3,1fr);">
+              <button class="seg-btn is-active" onclick="selectPolicy(this,'每次询问')">每次询问</button>
+              <button class="seg-btn" onclick="selectPolicy(this,'可信自动')">可信自动</button>
+              <button class="seg-btn" onclick="selectPolicy(this,'全部阻止')">阻止</button>
+            </div>
+          </div>
+
+          <div class="toggle-row">
+            <div><span>跨网收件 (iroh)</span><small>QUIC 直连打洞 / 中继兜底</small></div>
+            <button class="switch is-on" onclick="this.classList.toggle('is-on');showToast('已切换跨网收件状态')"></button>
+          </div>
+          <div class="toggle-row">
+            <div><span>按发送设备归档</span><small>自动写入 接收目录/设备名/</small></div>
+            <button class="switch is-on" onclick="this.classList.toggle('is-on')"></button>
+          </div>
+          <div class="toggle-row">
+            <div><span>文本自动进剪贴板</span><small>单 .txt 接收成功后复制</small></div>
+            <button class="switch is-on" onclick="this.classList.toggle('is-on')"></button>
+          </div>
+
+          <div class="slider-card">
+            <div class="slider-head">
+              <span>发送限速</span>
+              <b id="speedLimitVal">不限速</b>
+            </div>
+            <input type="range" min="0" max="100" value="0" id="speedSlider" />
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <!-- Prototype Quick Demo Controls -->
+  <div class="proto-bar">
+    <span>交互原型控制</span>
+    <button class="proto-btn" onclick="toggleTheme()">切换 Dark Studio / Muse Light</button>
+    <button class="proto-btn" onclick="advanceSendToAck()">模拟发送进入“等待对方校验落盘”</button>
+    <button class="proto-btn" onclick="resetDemo()">重置演示</button>
+  </div>
+
+  <script>
+    let pendingCount = 2;
+    let currentTarget = "MacBook Air";
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("is-show");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove("is-show"), 2200);
+    }
+
+    function updatePresence() {
+      const badge = document.getElementById("presenceBadge");
+      if (pendingCount > 0) {
+        badge.textContent = `Needs approval · ${pendingCount}`;
+        badge.classList.remove("is-ok");
+      } else {
+        badge.textContent = "全部已确认 · 就绪";
+        badge.classList.add("is-ok");
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      const next = html.dataset.theme === "dark" ? "light" : "dark";
+      html.dataset.theme = next;
+      document.getElementById("themeBtn").textContent = next === "dark" ? "☀️ 浅色" : "🌙 深色";
+    }
+
+    document.getElementById("themeBtn").addEventListener("click", toggleTheme);
+
+    // Sidebar & Inspector collapse
+    document.getElementById("toggleSidebarBtn").addEventListener("click", function () {
+      document.getElementById("sidebar").classList.toggle("is-collapsed");
+      this.classList.toggle("is-active");
+    });
+    document.getElementById("toggleInspectorBtn").addEventListener("click", function () {
+      document.getElementById("inspector").classList.toggle("is-collapsed");
+      this.classList.toggle("is-active");
+    });
+
+    // Connection Code Popover
+    const codeBtn = document.getElementById("codePopoverBtn");
+    const codePop = document.getElementById("codePopover");
+    codeBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      codePop.classList.toggle("is-open");
+    });
+    document.querySelectorAll(".code-box").forEach((box) => {
+      box.addEventListener("click", () => {
+        navigator.clipboard?.writeText(box.dataset.copy).catch(() => {});
+        showToast("连接码已复制到剪贴板");
+        codePop.classList.remove("is-open");
+      });
+    });
+
+    // + Composer Menu
+    const plusBtn = document.getElementById("plusBtn");
+    const plusMenu = document.getElementById("plusMenu");
+    plusBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      plusMenu.classList.toggle("is-open");
+    });
+    document.addEventListener("click", () => {
+      codePop.classList.remove("is-open");
+      plusMenu.classList.remove("is-open");
+    });
+
+    // Device Selection
+    document.querySelectorAll(".device-item").forEach((item) => {
+      item.addEventListener("click", () => {
+        document.querySelectorAll(".device-item").forEach((d) => d.classList.remove("is-selected"));
+        item.classList.add("is-selected");
+        currentTarget = item.dataset.device;
+        document.getElementById("stageTargetTitle").textContent = `与 ${currentTarget} 的传输流`;
+        document.getElementById("composerTarget").textContent = `→ ${currentTarget}`;
+      });
+    });
+
+    // Inspector Tabs
+    document.querySelectorAll(".inspector .seg-control:first-of-type .seg-btn").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".inspector .seg-control:first-of-type .seg-btn").forEach((b) => b.classList.remove("is-active"));
+        btn.classList.add("is-active");
+        const tab = btn.dataset.tab;
+        document.getElementById("tab-queue").style.display = tab === "queue" ? "flex" : "none";
+        document.getElementById("tab-policy").style.display = tab === "policy" ? "flex" : "none";
+      });
+    });
+
+    function selectPolicy(btn, label) {
+      btn.parentElement.querySelectorAll(".seg-btn").forEach((b) => b.classList.remove("is-active"));
+      btn.classList.add("is-active");
+      showToast(`接收策略已切换：${label}`);
+    }
+
+    // Speed Slider
+    document.getElementById("speedSlider").addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      document.getElementById("speedLimitVal").textContent = v === 0 ? "不限速" : `${v} MB/s`;
+    });
+
+    // Handle Approval Cards (Muse style -> Live Receiving Card)
+    function handleApproval(id, allow) {
+      const card = document.getElementById(id);
+      if (!card) return;
+      pendingCount = Math.max(0, pendingCount - 1);
+      updatePresence();
+
+      if (id === "approval-offer" && allow) {
+        card.outerHTML = `
+          <section class="stream-card">
+            <div class="stream-head">
+              <div class="stream-icon is-recv">↓</div>
+              <div class="stream-titles">
+                <div class="stream-title">正在接收来自 Windows 台式机（独立接收槽）</div>
+                <div class="stream-sub">design-assets-v2.zip · 3 个文件 · ID: tr_9f2a81</div>
+              </div>
+              <div class="stream-metric">82.4 MB/s · 剩 11 秒</div>
+            </div>
+            <div class="progress-box">
+              <div class="progress-file-row"><span>312 MB / 1.24 GB</span><span>25%</span></div>
+              <div class="progress-track"><div class="progress-fill is-recv" style="width:25%"></div></div>
+            </div>
+            <div class="stream-footer">
+              <button class="btn-soft is-danger" onclick="this.closest('.stream-card').remove();showToast('已取消接收')">取消接收</button>
+            </div>
+          </section>`;
+        showToast("已允许接收（与当前发送任务互不干扰）");
+      } else {
+        card.remove();
+        showToast(allow ? "已确认导入资料包" : "已拒绝该请求");
+      }
+    }
+
+    // Pause Send -> Back to Queue
+    document.getElementById("pauseSendBtn").addEventListener("click", () => {
+      document.getElementById("activeSendCard").style.display = "none";
+      const list = document.getElementById("queueList");
+      const item = document.createElement("div");
+      item.className = "queue-item";
+      item.id = "q-paused-live";
+      item.innerHTML = `
+        <div class="queue-top">
+          <span class="queue-name">NekoDrop_0.1.2_aarch64.dmg</span>
+          <span class="q-pill paused">已暂停</span>
+        </div>
+        <div class="queue-bottom">
+          <span>→ MacBook Air · 63% 断点已存</span>
+          <div class="q-actions">
+            <button class="q-btn resume" onclick="resumeLiveSend()">继续</button>
+          </div>
+        </div>`;
+      list.prepend(item);
+      showToast("已暂停发送，断点已保留在队列中");
+    });
+
+    function resumeLiveSend() {
+      document.getElementById("q-paused-live")?.remove();
+      document.getElementById("activeSendCard").style.display = "flex";
+      showToast("已从 63% 断点继续发送");
+    }
+
+    document.getElementById("cancelSendBtn").addEventListener("click", () => {
+      document.getElementById("activeSendCard").style.display = "none";
+      showToast("已取消当前发送任务");
+    });
+
+    // Send Text
+    function sendText() {
+      const input = document.getElementById("composerInput");
+      const val = input.value.trim();
+      if (!val) return;
+      const stream = document.getElementById("stream");
+      const row = document.createElement("div");
+      row.className = "text-bubble-row";
+      row.innerHTML = `<div class="text-bubble">${val.replace(/</g,"&lt;")}<div class="text-bubble-meta"><span>已发送至 ${currentTarget}</span><span>刚刚</span></div></div>`;
+      stream.appendChild(row);
+      stream.scrollTop = stream.scrollHeight;
+      input.value = "";
+      showToast(`文本已发送至 ${currentTarget}`);
+    }
+    document.getElementById("sendTextBtn").addEventListener("click", sendText);
+    document.getElementById("composerInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && (e.metaKey || e.ctrlKey || !e.shiftKey)) {
+        e.preventDefault();
+        sendText();
+      }
+    });
+
+    function addMockQueueItem() {
+      const list = document.getElementById("queueList");
+      const id = "q-" + Date.now();
+      const item = document.createElement("div");
+      item.className = "queue-item";
+      item.id = id;
+      item.innerHTML = `
+        <div class="queue-top">
+          <span class="queue-name">figma-export-${Math.floor(Math.random()*90+10)}.zip</span>
+          <span class="q-pill waiting">等待中</span>
+        </div>
+        <div class="queue-bottom">
+          <span>→ ${currentTarget}</span>
+          <div class="q-actions"><button class="q-btn" onclick="removeQueueItem('${id}')">移除</button></div>
+        </div>`;
+      list.appendChild(item);
+      showToast("已加入持久化发送队列");
+    }
+
+    function resumeQueueItem(id) {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.querySelector(".q-pill").className = "q-pill waiting";
+      el.querySelector(".q-pill").textContent = "排队继续";
+      el.querySelector(".resume")?.remove();
+      showToast("已唤醒队列任务，空闲后从断点继续");
+    }
+
+    function removeQueueItem(id) {
+      document.getElementById(id)?.remove();
+      showToast("已从队列移除");
+    }
+
+    function simulateNewSend() {
+      plusMenu.classList.remove("is-open");
+      addMockQueueItem();
+    }
+
+    function advanceSendToAck() {
+      document.getElementById("activeSendCard").style.display = "flex";
+      document.getElementById("sendProgressFill").style.width = "100%";
+      document.getElementById("sendPctText").textContent = "100%";
+      document.getElementById("sendSpeedText").textContent = "等待接收端确认…";
+      document.getElementById("stepSending").className = "p-step is-done";
+      document.getElementById("stepSending").textContent = "✓ 加密帧传输";
+      document.getElementById("stepAck").className = "p-step is-active";
+      document.getElementById("stepAck").textContent = "● 对方校验落盘中";
+      setTimeout(() => {
+        document.getElementById("stepAck").className = "p-step is-done";
+        document.getElementById("stepAck").textContent = "✓ 对方已确认落盘";
+        document.getElementById("sendCardTitle").textContent = "已发送至 MacBook Air · 校验通过";
+        document.getElementById("sendSpeedText").textContent = "已完成";
+        showToast("已收到接收端 SHA-256 最终落盘确认");
+      }, 1100);
+    }
+
+    function resetDemo() {
+      location.reload();
+    }
+  </script>
+</body>
+</html>

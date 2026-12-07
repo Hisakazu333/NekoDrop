@@ -303,6 +303,8 @@ pub struct DesktopRealtimeSnapshotDto {
     pub pending_receive_offer: Option<PendingReceiveOfferDto>,
     pub pending_pairing_request: Option<PendingPairingRequestDto>,
     pub transfer_status: Option<TransferStatusDto>,
+    pub send_transfer_status: Option<TransferStatusDto>,
+    pub receive_transfer_status: Option<TransferStatusDto>,
     pub discovery_status: DiscoveryStatusDto,
 }
 

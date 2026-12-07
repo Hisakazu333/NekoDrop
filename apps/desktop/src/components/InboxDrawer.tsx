@@ -1,6 +1,8 @@
-import React from "react";
+import { useEffect, useRef } from "react";
+import { RiInboxArchiveLine, RiPlugLine, RiFolderZipLine } from "@remixicon/react";
+import { Button, CloseButton, Chip, Counter } from "@/ui/controls";
+import { ScrollFade, useScrollFade } from "@/ui/scrollFade";
 import { useAppContext } from "../context/AppContext";
-import { Icon } from "./Icon";
 import { bundleStatusLabel, isPendingInboxBundle } from "../bundleState";
 import { formatBytes } from "../transferProgress";
 
@@ -10,139 +12,151 @@ interface InboxDrawerProps {
 }
 
 /**
- * 收件箱抽屉：白底浮层，处理外部请求与收到的资料包
- * Inbox drawer: pending bridge actions + staged bundles.
+ * 收件箱抽屉。
+ * 集中处理 Local Bridge 待确认请求与收到的 Agent 资料包。
  */
 export function InboxDrawer({ isOpen, onClose }: InboxDrawerProps) {
   const {
-    localBridgePendingActions,
-    stagedBundles,
-    respondLocalBridgePendingAction,
-    importCurrentStagedBundle,
-    rollbackCurrentBundle,
-    deleteCurrentStagedBundle,
-    busy
+    localBridgePendingActions, stagedBundles, respondLocalBridgePendingAction,
+    importCurrentStagedBundle, rollbackCurrentBundle, deleteCurrentStagedBundle, busy, t
   } = useAppContext();
-
-  if (!isOpen) return null;
+  const scrollFade = useScrollFade();
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (isOpen && !element.open) element.showModal();
+    if (!isOpen && element.open) element.close();
+  }, [isOpen]);
 
   const pendingBundles = stagedBundles.filter(isPendingInboxBundle);
   const historyBundles = stagedBundles.filter((bundle) => !isPendingInboxBundle(bundle)).slice(0, 5);
 
   return (
-    <>
-      <div className="drawer-overlay" onClick={onClose} role="presentation" />
-      <aside className="drawer">
-        <div className="drawer-head">
-          <h3>收件箱</h3>
-          <button aria-label="关闭" className="icon-btn" onClick={onClose} type="button">
-            <Icon name="x" />
-          </button>
+    <dialog ref={dialog} className="nd-inbox-dialog" aria-label={t("收件箱")}
+      onCancel={(event) => { event.preventDefault(); onClose(); }}
+      onClick={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+      <aside aria-label={t("收件箱")} className="flex h-full min-w-0 flex-col">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-separator-border px-5 py-4">
+          <div className="flex items-center gap-2">
+            <RiInboxArchiveLine className="size-5 text-foreground-icon-primary" aria-hidden />
+            <h3 className="text-headline-medium text-text-primary">{t("收件箱")}</h3>
+            {localBridgePendingActions.length + pendingBundles.length > 0 && (
+              <Counter color="primary">{localBridgePendingActions.length + pendingBundles.length}</Counter>
+            )}
+          </div>
+          <CloseButton aria-label={t("关闭面板")} onClick={onClose} />
         </div>
-        <div className="drawer-body">
-          <div className="drawer-section-label">待确认请求 · {localBridgePendingActions.length}</div>
-          {localBridgePendingActions.length === 0 && (
-            <div className="inline-note">没有等待确认的外部请求。</div>
-          )}
-          {localBridgePendingActions.map((action) => (
-            <div className="drawer-row" key={action.request_id}>
-              <div className="drawer-row-main">
-                <div className="drawer-row-title">
-                  {action.client_display_name} · {action.action_kind === "bundle.send" ? "发送资料包" : action.action_kind === "bundle.import" ? "导入资料包" : "撤回导入"}
-                </div>
-                <div className="drawer-row-sub">
-                  {action.bundle_type ? `类型 ${action.bundle_type} · ` : ""}
-                  <span className="mono">{action.client_id}</span>
-                </div>
-              </div>
-              <div className="drawer-row-ops">
-                <button
-                  className="text-btn"
-                  disabled={busy === "open"}
-                  onClick={() => respondLocalBridgePendingAction(action, false)}
-                  type="button"
-                >
-                  拒绝
-                </button>
-                <button
-                  className="text-btn is-primary"
-                  disabled={busy === "open"}
-                  onClick={() => respondLocalBridgePendingAction(action, true)}
-                  type="button"
-                >
-                  允许
-                </button>
-              </div>
-            </div>
-          ))}
 
-          <div className="drawer-section-label">收到的资料包 · {pendingBundles.length}</div>
-          {pendingBundles.length === 0 && (
-            <div className="inline-note">没有待处理的资料包。</div>
-          )}
-          {pendingBundles.map((bundle) => (
-            <div className="drawer-row" key={bundle.bundle_id}>
-              <div className="drawer-row-main">
-                <div className="drawer-row-title">{bundle.display_name}</div>
-                <div className="drawer-row-sub">
-                  {bundle.bundle_type} · {bundle.file_count} 个文件 · {formatBytes(bundle.total_bytes)} · 来自{" "}
-                  {bundle.source_app || "未知应用"} · {bundleStatusLabel(bundle)}
-                </div>
+        <div className="relative flex min-h-0 flex-1 flex-col">
+          <div onScroll={scrollFade.onScroll} className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto overscroll-contain p-5">
+            <section className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <RiPlugLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
+                <span className="text-caption-1-semibold text-text-tertiary">
+                  {t("待确认请求 · {count}", { count: localBridgePendingActions.length })}
+                </span>
               </div>
-              <div className="drawer-row-ops">
-                {bundle.can_import_now ? (
-                  <button
-                    className="text-btn is-primary"
-                    disabled={busy === "bundle-import"}
-                    onClick={() => importCurrentStagedBundle(bundle, "reject")}
-                    type="button"
-                  >
-                    导入
-                  </button>
-                ) : (
-                  <span className="state-tag is-muted">
-                    {bundle.import_blocking_reason === "not_importable" ? "仅暂存" : "不可导入"}
-                  </span>
-                )}
-                <button
-                  className="text-btn is-danger"
-                  disabled={busy === "open"}
-                  onClick={() => deleteCurrentStagedBundle(bundle)}
-                  type="button"
-                >
-                  删除
-                </button>
-              </div>
-            </div>
-          ))}
 
-          {historyBundles.length > 0 && (
-            <>
-              <div className="drawer-section-label">已处理</div>
-              {historyBundles.map((bundle) => (
-                <div className="drawer-row" key={bundle.bundle_id}>
-                  <div className="drawer-row-main">
-                    <div className="drawer-row-title">{bundle.display_name}</div>
-                    <div className="drawer-row-sub">{bundleStatusLabel(bundle)}</div>
-                  </div>
-                  <div className="drawer-row-ops">
-                    {bundle.staging_status === "imported" && (
-                      <button
-                        className="text-btn"
-                        disabled={busy === "bundle-import"}
-                        onClick={() => rollbackCurrentBundle(bundle)}
-                        type="button"
-                      >
-                        撤回导入
-                      </button>
-                    )}
-                  </div>
+              {localBridgePendingActions.length === 0 ? (
+                <div className="rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5 text-body-2-regular text-text-tertiary">
+                  {t("没有等待确认的外部请求。")}
                 </div>
-              ))}
-            </>
-          )}
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {localBridgePendingActions.map((action) => (
+                    <div key={action.request_id} className="flex flex-col gap-2.5 rounded-2xl border border-accent-500/40 bg-background-secondary-default p-3.5">
+                      <div className="min-w-0">
+                        <div className="text-body-medium text-text-primary">
+                          {action.client_display_name} ·{" "}
+                          {t(action.action_kind === "bundle.send"
+                            ? "发送资料包"
+                            : action.action_kind === "bundle.import"
+                              ? "导入资料包"
+                              : "撤回导入")}
+                        </div>
+                        <div className="mt-0.5 text-caption-1-medium text-text-tertiary">
+                          {action.bundle_type ? t("类型 {type} · ", { type: action.bundle_type }) : ""}
+                          <span dir="ltr" className="font-mono">{action.client_id}</span>
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        <Button variant="secondary" size="xs" disabled={busy === "open"}
+                          onClick={() => void respondLocalBridgePendingAction(action, false)}>{t("拒绝")}</Button>
+                        <Button variant="primary" size="xs" disabled={busy === "open"}
+                          onClick={() => void respondLocalBridgePendingAction(action, true)}>{t("允许")}</Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <section className="flex flex-col gap-2.5">
+              <div className="flex items-center gap-2">
+                <RiFolderZipLine className="size-4 text-foreground-icon-tertiary" aria-hidden />
+                <span className="text-caption-1-semibold text-text-tertiary">
+                  {t("收到的资料包 · {count}", { count: pendingBundles.length })}
+                </span>
+              </div>
+
+              {pendingBundles.length === 0 ? (
+                <div className="rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5 text-body-2-regular text-text-tertiary">
+                  {t("没有待处理的资料包。")}
+                </div>
+              ) : (
+                <div className="flex flex-col gap-2.5">
+                  {pendingBundles.map((bundle) => (
+                    <div key={bundle.bundle_id} className="flex flex-col gap-2.5 rounded-2xl border border-border-button-default bg-background-secondary-default p-3.5">
+                      <div className="min-w-0">
+                        <div className="text-body-medium text-text-primary">{bundle.display_name}</div>
+                        <div className="mt-0.5 text-caption-1-medium text-text-tertiary">
+                          {bundle.bundle_type} · {t("{count} 个文件", { count: bundle.file_count })} ·{" "}
+                          {formatBytes(bundle.total_bytes)} · {t("来自 {app}", { app: bundle.source_app || t("未知应用") })}{" "}
+                          · {bundleStatusLabel(bundle)}
+                        </div>
+                      </div>
+                      <div className="flex items-center justify-end gap-2">
+                        {bundle.can_import_now ? (
+                          <Button variant="primary" size="xs" disabled={busy === "bundle-import"}
+                            onClick={() => void importCurrentStagedBundle(bundle, "reject")}>{t("导入")}</Button>
+                        ) : (
+                          <Chip variant="caption" color="neutral">
+                            {t(bundle.import_blocking_reason === "not_importable" ? "仅暂存" : "不可导入")}
+                          </Chip>
+                        )}
+                        <Button variant="danger" size="xs" disabled={busy === "open"}
+                          onClick={() => void deleteCurrentStagedBundle(bundle)}>{t("删除")}</Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            {historyBundles.length > 0 && (
+              <section className="flex flex-col gap-2.5">
+                <span className="text-caption-1-semibold text-text-tertiary">{t("已处理")}</span>
+                <div className="flex flex-col divide-y divide-separator-border overflow-hidden rounded-2xl border border-border-button-default bg-background-secondary-default">
+                  {historyBundles.map((bundle) => (
+                    <div key={bundle.bundle_id} className="flex items-center justify-between gap-3 px-3.5 py-2.5">
+                      <div className="min-w-0">
+                        <div className="truncate text-body-2-medium text-text-primary">{bundle.display_name}</div>
+                        <div className="truncate text-caption-1-medium text-text-tertiary">{bundleStatusLabel(bundle)}</div>
+                      </div>
+                      {bundle.staging_status === "imported" && (
+                        <Button variant="secondary" size="xs" disabled={busy === "bundle-import"}
+                          onClick={() => void rollbackCurrentBundle(bundle)}>{t("撤回导入")}</Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+          <ScrollFade progress={scrollFade.progress} />
         </div>
       </aside>
-    </>
+    </dialog>
   );
 }

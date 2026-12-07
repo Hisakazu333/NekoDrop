@@ -8,11 +8,11 @@ const historySource = readFileSync(new URL("../src/components/HistoryView.tsx", 
 const settingsSource = readFileSync(new URL("../src/components/SettingsView.tsx", import.meta.url), "utf8");
 
 test("history search filters by name peer and status", () => {
-  // 搜索框只在记录较多时出现，过滤覆盖名称/对方/状态
+  // 有记录时提供搜索，过滤覆盖名称/对方/状态
   assert.match(historySource, /history-search/);
   assert.match(historySource, /root_name \?\? ""\)\.toLowerCase\(\)\.includes\(q\)/);
   assert.match(historySource, /peer_name \?\? ""\)\.toLowerCase\(\)\.includes\(q\)/);
-  assert.match(historySource, /statusLabel\(transfer\)\.text\.toLowerCase\(\)\.includes\(q\)/);
+  assert.match(historySource, /statusMeta\(transfer\)\.text\.toLowerCase\(\)\.includes\(q\)/);
   // 空结果区分"无记录"与"无匹配"
   assert.match(historySource, /没有匹配/);
 });
@@ -47,6 +47,6 @@ test("context auto-copies fresh received snippets once", () => {
   assert.match(contextSource, /文本已自动复制/);
   // 设置开关接入
   assert.match(settingsSource, /autoCopyTextSnippets/);
-  assert.match(settingsSource, /setTextSnippetAutoCopy\(true\)/);
-  assert.match(settingsSource, /setTextSnippetAutoCopy\(false\)/);
+  assert.match(settingsSource, /isSelected=\{autoCopyTextSnippets\}/);
+  assert.match(settingsSource, /onChange=\{(?:setTextSnippetAutoCopy|\(checked\) => setTextSnippetAutoCopy\(checked\))\}/);
 });

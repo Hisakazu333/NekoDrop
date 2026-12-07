@@ -91,13 +91,19 @@ export function useSettingsDomain(deps: SettingsDeps) {
     }
   }
 
-  async function saveSendLimit() {
-    const nextLimit = Number.parseInt(sendLimitInput.trim(), 10);
+  async function saveSendLimit(overrideKbps?: number) {
+    const nextLimit =
+      typeof overrideKbps === "number"
+        ? Math.round(overrideKbps)
+        : Number.parseInt(sendLimitInput.trim(), 10);
     if (!Number.isFinite(nextLimit) || nextLimit < 0 || nextLimit > 1_000_000) {
       setError("限速需为 0-1000000 KB/s（0 = 不限）");
       return;
     }
-    if (nextLimit === snapshot?.send_limit_kbps) return;
+    if (nextLimit === snapshot?.send_limit_kbps) {
+      setSendLimitInput(String(nextLimit));
+      return;
+    }
     setBusy("pick-receive");
     setError(null);
     try {
@@ -156,7 +162,8 @@ export function useSettingsDomain(deps: SettingsDeps) {
       await invokeCommand<void>("set_receive_policy", { receivePolicy: nextPolicy });
       setReceivePolicy(nextPolicy);
       setSnapshot((current) => (current ? { ...current, receive_policy: nextPolicy } : current));
-      setToast(nextPolicy === "block_all" ? "接收策略：阻止" : "接收策略：询问");
+      const policyLabels = { block_all: "全部拒绝", always_ask: "每次询问", auto_accept_trusted: "信任设备自动接收" };
+      setToast(`接收策略：${policyLabels[nextPolicy]}`);
     } catch (nextError) {
       setError(errorMessage(nextError));
     } finally {

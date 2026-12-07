@@ -4,7 +4,8 @@ import { test } from "node:test";
 
 const helpersSource = readFileSync(new URL("../src/context/helpers.ts", import.meta.url), "utf8");
 const contextSource = readFileSync(new URL("../src/context/AppContext.tsx", import.meta.url), "utf8");
-const bannerSource = readFileSync(new URL("../src/components/TransferPanel.tsx", import.meta.url), "utf8");
+const sendDomain = readFileSync(new URL("../src/context/send.ts", import.meta.url), "utf8");
+const bannerSource = readFileSync(new URL("../src/components/TransferTimeline.tsx", import.meta.url), "utf8");
 const historySource = readFileSync(new URL("../src/components/HistoryView.tsx", import.meta.url), "utf8");
 const devicesSource = readFileSync(new URL("../src/components/DevicesView.tsx", import.meta.url), "utf8");
 const sidebarSource = readFileSync(new URL("../src/components/HomeView.tsx", import.meta.url), "utf8");
@@ -37,10 +38,10 @@ test("queue supports paused entries and resume skips them", async () => {
 });
 
 test("context implements pause and resume of active send", () => {
-  assert.match(contextSource, /activeSendRef/);
-  assert.match(contextSource, /async function pauseCurrentTransfer/);
-  assert.match(contextSource, /paused: true/);
-  assert.match(contextSource, /function resumeQueuedSendById/);
+  assert.match(sendDomain, /activeSendRef/);
+  assert.match(sendDomain, /async function pauseCurrentTransfer/);
+  assert.match(sendDomain, /paused: true/);
+  assert.match(sendDomain, /function resumeQueuedSendById/);
 });
 
 test("banner offers pause during send and per-entry resume", () => {
@@ -67,6 +68,5 @@ test("trusted device alias flows end to end", () => {
   assert.match(devicesSource, /renamingId/);
   assert.match(devicesSource, /setTrustedDeviceAlias\(device\.device_id, aliasDraft\)/);
   // 侧栏优先显示备注名
-  assert.match(sidebarSource, /aliasById/);
-  assert.match(sidebarSource, /device\.alias \?\? device\.device_name/);
+  assert.match(sidebarSource, /trusted\.get\(device\.id\)\?\.alias \|\| device\.name/);
 });

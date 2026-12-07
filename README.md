@@ -1,5 +1,16 @@
 # NekoDrop
 
+> [!WARNING]
+> **安全公告 / Security notice (2026-12-08)**
+>
+> `neko-drop[.]com` 并非本仓库公布的官方发布渠道。据 [Issue #270](https://github.com/Hisakazu333/NekoDrop/issues/270) 报告，该网站疑似冒用项目名称并提供未经核验的 Windows 安装包。请勿下载或运行其文件，也不要为此绕过 SmartScreen 或授予管理员权限。
+>
+> NekoDrop 官方安装包请仅从 [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) 下载，并核对对应版本的 `SHA256SUMS.txt`。如已运行可疑安装包，请停止使用，断开网络并进行安全检查。
+>
+> `neko-drop[.]com` is not an official distribution channel listed by this repository. [Issue #270](https://github.com/Hisakazu333/NekoDrop/issues/270) reports suspected impersonation and an unverified Windows installer. Do not download or run files from that site, bypass SmartScreen, or grant administrator privileges to those files.
+>
+> Download official NekoDrop installers only from [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) and verify them against the release's `SHA256SUMS.txt`. If you have already run a suspicious installer, stop using it, disconnect from the network, and investigate the device.
+
 [![CI](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
@@ -68,10 +79,11 @@ NekoDrop 当前先把桌面端可确认、可校验、可恢复的传输做好�
 | 自动导出 session / skill / workspace | 未接入 |
 | 本机接入 local bridge | 已有协议模型、localhost runtime、权限 scope、只读 handler、设置页自测、授权码确认、限时授权持久化、授权列表、撤销、待执行动作和最近结果状态 |
 | local bridge 真实发送 / 导入执行 | 部分接入；bundle.send 可进入桌面发送主线，bundle.import 可导入本机导入区；动作状态可通过 `events.poll` 和 `actions.results` 观察 |
+| 远程工作区 | 实验中：已配对设备可在局域网内浏览、编辑和管理目标端用户目录，并启动目标系统默认 shell；shell 命令以目标端用户权限运行 |
 | iroh transport | 已接入：基于 iroh 1.3.0（QUIC + NAT 穿透 + n0 中继），桌面收件可选直连打洞或 n0 公共中继两种模式，iroh 双向流桥接为同步 TcpStream，复用既有加密 session / file frame 栈；TCP 仍是局域网默认主线 |
 | 手机端和 Agent 指令通道 | 未接入 |
 
-这几个边界很重要：桌面传输和可选的 iroh 跨网收件已经可用，但还不能说已经支持手机互通、远程 Agent 调用或自建中继网络。中继模式下连接元数据对中继可见；CLI 的 iroh 接收不处理配对，只建议在受控环境使用。
+远程工作区当前是局域网实验能力，不支持 PTY、vim/top 等全屏交互程序或 iroh 跨网远程控制。目标端 shell 使用当前用户权限，配对可信设备即获得该终端访问权；文件面板默认打开用户主目录，也可切换到目标端其他目录。桌面传输和可选的 iroh 跨网收件已经可用，但还不能说已经支持手机互通、远程 Agent 调用或自建中继网络。中继模式下连接元数据对中继可见；CLI 的 iroh 接收不处理配对，只建议在受控环境使用。
 
 ## 适合的场景
 
@@ -101,7 +113,7 @@ NekoDrop 当前先把桌面端可确认、可校验、可恢复的传输做好�
 | `NekoDrop_0.1.1_x64.dmg` | Intel Mac |
 | `NekoDrop_0.1.1_x64-setup.exe` | Windows 10 / 11（x64） |
 
-安装包未签名：macOS 首次打开请右键 →「打开」；Windows SmartScreen 提示时选「仍要运行」。自动更新未启用，应用内只做新版本提示。
+安装包目前未签名。安装前请确认文件来自本仓库的 GitHub Releases，并核对 SHA-256；如来源或校验值不符，或系统报告恶意软件，请勿运行，不要绕过安全警告。自动更新未启用，应用内只做新版本提示。
 
 下载后建议核对 SHA256（Release 附带 `SHA256SUMS.txt`）：
 
@@ -162,6 +174,12 @@ NekoDrop 已经把 Windows 文件选择脚本改成 UTF-8 输出。遇到乱码�
 - 默认 `off`；同局域网自动发现和发送仍然走 mDNS + TCP 主线
 
 跨网入口是可选的第二 transport，不替换局域网主线。transport 可以换，上层的身份、session、bundle 和 local bridge 语义不跟着变。
+
+## 桌面工作区
+
+- 左侧工具栏进入传输、设备、历史、远程工作区、设置和收件箱。已配对且在线的设备可从工具栏直接选择或拖放发送。
+- 传输页把文件、文本与发送目标放在一起。选附近设备或粘贴对方的收件码，确认目标后发送。底部队列提供暂停、继续和重试。
+- 右侧接收端始终显示监听状态、收件码、来件确认、接收进度和结果。收件设置仍支持跨网直连和中继。中继经 n0 公共中继，只转发密文，连接元数据对中继可见。
 
 ## 本地开发
 

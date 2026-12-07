@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const helpersSource = readFileSync(new URL("../src/context/helpers.ts", import.meta.url), "utf8");
-const contextSource = readFileSync(new URL("../src/context/AppContext.tsx", import.meta.url), "utf8");
+const contextSource = readFileSync(new URL("../src/context/send.ts", import.meta.url), "utf8");
 
 test("queue persists across restarts", async () => {
   const { saveSendQueue, loadSendQueue, SEND_QUEUE_STORAGE_KEY } = await import("../src/context/helpers.ts");
@@ -47,8 +47,8 @@ test("loadSendQueue drops corrupt or malformed entries", async () => {
 });
 
 test("failed queue items auto-requeue at most once", () => {
-  assert.match(contextSource, /saveSendQueue\(sendQueue\)/);
-  assert.ok(contextSource.includes("useState<QueuedSend[]>(() => loadSendQueue())"), "queue restored from storage on init");
+  assert.match(contextSource, /saveSendQueue\(next\)/);
+  assert.ok(contextSource.includes("useState(loadSendQueue)"), "queue restored from storage on init");
   assert.match(contextSource, /retryOf/);
   assert.match(helpersSource, /retryOf\?: number/);
 });

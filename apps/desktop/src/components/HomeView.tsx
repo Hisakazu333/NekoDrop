@@ -1,382 +1,320 @@
-import React, { useEffect, useState } from "react";
+import { useEffect, useId, useState, type FormEvent } from "react";
+import {
+  RiAddLine, RiArchiveStackLine, RiArrowDownSLine, RiArrowRightSLine,
+  RiArrowUpLine, RiFile3Line, RiFolderOpenLine, RiLink, RiMacbookLine
+} from "@remixicon/react";
+import { Button, CloseButton, Input, Select, SelectItem, TextareaBase, cx } from "@/ui/controls";
 import { useAppContext } from "../context/AppContext";
-import { Icon } from "./Icon";
-import { invokeCommand, isTauriRuntime } from "../tauri";
-import { copyTextToClipboard } from "../context/helpers";
-import type { DeviceDto } from "../types";
+import { formatBytes } from "../transferProgress";
+import { lastPathSegment } from "../context/helpers";
+import { TransferTimeline } from "./TransferTimeline";
 
-const BUNDLE_TYPES = ["skill", "session", "workspace", "agent_profile", "config_snapshot"] as const;
-
-function deviceHue(name: string) {
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  return hash % 360;
-}
-
-function DeviceAvatar({ name, online }: { name: string; online: boolean }) {
-  return (
-    <span className="row-avatar" style={{ backgroundColor: `hsl(${deviceHue(name)} 42% 50%)` }}>
-      {name.slice(0, 1).toUpperCase()}
-      <span className={`status-dot ${online ? "is-online" : "is-offline"}`} />
-    </span>
-  );
-}
-
-/**
- * 主页：按任务组织——
- * ① 接收卡常驻（收件开关 + 连接码大字可复制，不用再进设置）
- * ② 设备即操作（点「发送」选文件即发；拖文件到行上松手即发）
- * ③ 底部文本发送条（打字 ⌘↩ 直发）
- */
 export function HomeView() {
   const {
-    nearbyDevices,
-    trustedDevices,
-    receiveSession,
-    startReceive,
-    stopReceive,
-    receiveStatus,
-    selectedDeviceId,
-    setSelectedDeviceId,
-    sendDroppedPathsTo,
-    sendCurrentTransfer,
-    setConnectionCode,
-    connectionCode,
-    createManualBundleForSend,
-    chooseManualBundleSourceDir,
-    manualBundleType,
-    setManualBundleType,
-    manualBundleDisplayName,
-    setManualBundleDisplayName,
-    manualBundleSourceApp,
-    setManualBundleSourceApp,
-    manualBundleSourcePath,
-    setMode,
-    dragActive,
-    setToast,
-    setError,
-    busy
+    nearbyDevices, trustedDevices, selectedDevice, selectedPaths, manualPaths,
+    connectionCode, connectionCodeOpen, setConnectionCodeOpen, setConnectionCode,
+    setSelectedDeviceId, pickFiles, pickFolders, removePath, clearQueue, plan,
+    scanStatus, dragActive, busy, sendCurrentTransfer, mode, setMode, t
   } = useAppContext();
-
   const [text, setText] = useState("");
-  const [codeOpen, setCodeOpen] = useState(false);
-  const [bundleOpen, setBundleOpen] = useState(false);
+  const [showBundle, setShowBundle] = useState(false);
+  const bundleId = useId();
+  const [submitting, setSubmitting] = useState(false);
 
-  // ⌘V 粘贴进文本框
   useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
+    if (mode !== "send") return;
+    function onPaste(event: ClipboardEvent) {
+      if (event.target instanceof HTMLElement && event.target.closest("input, textarea, [contenteditable]")) return;
       const pasted = event.clipboardData?.getData("text/plain");
-      if (pasted && pasted.trim().length > 0) {
-        setText((current) => (current.length === 0 ? pasted : current));
-      }
-    };
+      if (!pasted?.trim()) return;
+      event.preventDefault();
+      setText((draft) => draft || pasted);
+    }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, []);
+  }, [mode]);
 
-  const trustedIds = new Set(trustedDevices.map((device) => device.device_id));
-  const aliasById = new Map(
-    trustedDevices.filter((d) => d.alias).map((d) => [d.device_id, d.alias as string])
-  );
-  const rows = [
-    ...nearbyDevices.map((device) => ({
-      id: device.id,
-      name: aliasById.get(device.id) ?? device.name,
-      raw: device,
-      online: true,
-      sub: `${device.host} · ${device.platform}${trustedIds.has(device.id) ? " · 已配对" : ""}`
-    })),
-    ...trustedDevices
-      .filter((device) => !nearbyDevices.some((nearby) => nearby.id === device.device_id))
-      .map((device) => ({
-        id: device.device_id,
-        name: device.alias ?? device.device_name,
-        raw: null,
-        online: false,
-        sub: "已配对 · 当前离线"
-      }))
-  ];
+  const trusted = new Map(trustedDevices.map((device) => [device.device_id, device]));
+  const readyDevices = nearbyDevices.filter((device) => device.trust_state === "Trusted");
+  const targetName = selectedDevice && (trusted.get(selectedDevice.id)?.alias || selectedDevice.name);
+  const byCode = connectionCodeOpen;
+  const hasPayload = selectedPaths.length > 0 || Boolean(manualPaths.trim() || text.trim());
+  const hasTarget = byCode ? Boolean(connectionCode.trim()) : Boolean(selectedDevice);
+  const preparing = busy === "scan" || busy === "pick-files" || busy === "pick-folders";
+  const canSend = hasPayload && hasTarget && !preparing && !submitting;
+  const targetLabel = byCode
+    ? t(hasTarget ? "发送到连接码" : "填写对方连接码")
+    : (targetName ? t("发送给 {name}", { name: targetName }) : t("选择接收设备"));
 
-  // 点「发送」：选文件 → 立即发（在线设备）
-  const pickAndSend = async (device: DeviceDto) => {
-    if (!isTauriRuntime()) {
-      setToast("文件选择器仅在桌面端可用");
-      return;
-    }
+  function changeTargetMode(nextMode: "device" | "code") {
+    setConnectionCodeOpen(nextMode === "code");
+    if (nextMode === "code") setSelectedDeviceId(null);
+    else setConnectionCode("");
+  }
+
+  function selectDeviceCard(deviceId: string) {
+    setConnectionCodeOpen(false);
+    setConnectionCode("");
+    setSelectedDeviceId(deviceId);
+  }
+
+  async function send(event: FormEvent) {
+    event.preventDefault();
+    if (!canSend) return;
+    const submittedText = text;
+    setSubmitting(true);
     try {
-      const paths = await invokeCommand<string[]>("select_send_files");
-      if (paths.length === 0) return;
-      await sendDroppedPathsTo(device, paths);
-    } catch (error) {
-      setError(String(error));
+      const result = await sendCurrentTransfer(submittedText.trim() ? submittedText : undefined);
+      if (result === "succeeded" || result === "queued") {
+        setText((current) => current === submittedText ? "" : current);
+      }
+    } finally {
+      setSubmitting(false);
     }
-  };
-
-  const submitText = async () => {
-    if (text.trim().length === 0) return;
-    setSelectedDeviceId(selectedDeviceId);
-    await sendCurrentTransfer(text);
-    setText("");
-  };
-
-  const target = nearbyDevices.find((device) => device.id === selectedDeviceId) ?? null;
+  }
 
   return (
-    <div className="home-view">
-      {/* 接收卡：收件开关 + 码常驻可见 */}
-      <section className="receive-card">
-        {receiveSession ? (
-          <>
-            <div className="receive-head">
-              <span className="receive-live">
-                <i className="live-dot" /> 收件开启
-              </span>
-              <span className="receive-status">{receiveStatus}</span>
-              <button className="btn-mini" onClick={() => void stopReceive()} type="button">
-                关闭收件
-              </button>
-            </div>
-            <div className="receive-codes">
+    <form className="nd-home" onSubmit={(event) => void send(event)}>
+      <div className="nd-target-bar tauri-no-drag">
+        <div className="nd-target-row" role="group" aria-label={t("选择接收设备")}>
+          <span className="nd-target-label">{t("发送至")}</span>
+          {readyDevices.map((device) => {
+            const name = trusted.get(device.id)?.alias || device.name;
+            const selected = !byCode && selectedDevice?.id === device.id;
+            return (
               <button
-                className="receive-code"
-                onClick={() =>
-                  void copyTextToClipboard(receiveSession.connection_code)
-                    .then(() => setToast("连接码已复制"))
-                    .catch(() => setError("剪贴板不可用"))
-                }
-                title="点击复制"
                 type="button"
+                key={device.id}
+                data-device-drop-id={device.id}
+                aria-pressed={selected}
+                title={t("拖到这里，松手即发给 {name}", { name })}
+                className={cx("nd-device-pill", dragActive && "is-drop-hint")}
+                onClick={() => selectDeviceCard(device.id)}
               >
-                <span className="receive-code-label">局域网</span>
-                <code>{receiveSession.connection_code}</code>
+                <span className="nd-status-dot" data-state="active" aria-hidden />
+                <span>{name}</span>
+                <small>{device.platform}</small>
               </button>
-              {receiveSession.irohConnectionCode && (
-                <button
-                  className="receive-code"
-                  onClick={() =>
-                    void copyTextToClipboard(receiveSession.irohConnectionCode ?? "")
-                      .then(() => setToast("跨网连接码已复制"))
-                      .catch(() => setError("剪贴板不可用"))
-                  }
-                  title="点击复制 · 跨网可用"
-                  type="button"
-                >
-                  <span className="receive-code-label">跨网 iroh</span>
-                  <code>{receiveSession.irohConnectionCode}</code>
-                </button>
-              )}
+            );
+          })}
+
+          {selectedDevice && !readyDevices.some((device) => device.id === selectedDevice.id) && (
+            <button
+              type="button"
+              aria-pressed={!byCode}
+              className="nd-device-pill"
+              onClick={() => selectDeviceCard(selectedDevice.id)}
+            >
+              <span className="nd-status-dot" data-state="idle" aria-hidden />
+              <span>{targetName}</span>
+              <small>{t("上次地址")}</small>
+            </button>
+          )}
+
+          {readyDevices.length === 0 && !selectedDevice && (
+            <button
+              type="button"
+              className="nd-device-pill nd-target-action"
+              title={t("前往「设备」页扫描局域网并输入配对码")}
+              onClick={() => setMode("devices")}
+            >
+              <RiMacbookLine className="nd-target-icon" aria-hidden />
+              <span>
+                {nearbyDevices.length > 0
+                  ? t("配对附近 {count} 台设备", { count: nearbyDevices.length })
+                  : t("配对局域网设备")}
+              </span>
+              <RiArrowRightSLine className="nd-target-chevron" aria-hidden />
+            </button>
+          )}
+
+          <button
+            type="button"
+            aria-pressed={byCode}
+            aria-expanded={byCode}
+            className="nd-device-pill nd-target-action"
+            title={t("粘贴对方的局域网或跨网收件码，或 IP:端口")}
+            onClick={() => changeTargetMode(byCode ? "device" : "code")}
+          >
+            <RiLink className="nd-target-icon" aria-hidden />
+            <span>{t("粘贴连接码")}</span>
+            <RiArrowDownSLine className={cx("nd-target-chevron", byCode && "is-open")} aria-hidden />
+          </button>
+
+          {!hasTarget && !byCode && (
+            <span className="nd-target-hint">{t("先选设备或粘贴对方连接码")}</span>
+          )}
+        </div>
+
+        {byCode && (
+          <div className="nd-code-inline">
+            <div className="nd-code-inline-row">
+              <Input
+                autoFocus
+                aria-label={t("对方连接码")}
+                leadingIcon={RiLink}
+                placeholder={t("粘贴对方的收件码（nekodrop-v1;…）或 IP:端口")}
+                dir="ltr"
+                value={connectionCode}
+                onChange={setConnectionCode}
+              />
+              <CloseButton
+                size="small"
+                aria-label={t("收起连接码")}
+                title={t("收起连接码")}
+                onClick={() => changeTargetMode("device")}
+              />
+            </div>
+            <p className="nd-inline-help">{t("对方在右侧「接收端」开启收件后即可复制收件码")}</p>
+          </div>
+        )}
+      </div>
+
+      <div className={cx("nd-drop-area", dragActive && "is-drop-hint")}>
+        {selectedPaths.length === 0 && !manualPaths.trim() ? (
+          <>
+            <h1>{t(dragActive ? "松开以添加文件" : "拖放文件或文件夹")}</h1>
+            <p className="nd-drop-sub">{t("支持整目录直传，或直接在下方输入文本按 ⌘↩ 发送")}</p>
+            <div className="nd-stage-actions">
+              <Button variant="primary" leadingIcon={RiAddLine} onClick={() => void pickFiles()} disabled={preparing}>
+                {t("选择文件")}
+              </Button>
+              <Button variant="secondary" leadingIcon={RiFolderOpenLine} onClick={() => void pickFolders()} disabled={preparing}>
+                {t("选择文件夹")}
+              </Button>
             </div>
           </>
         ) : (
-          <div className="receive-off">
-            <div>
-              <strong>接收文件</strong>
-              <p>打开后，其他设备可向你发送（同网自动发现，或把连接码发给对方）</p>
+          <div className="nd-draft">
+            <div className="nd-draft-heading">
+              <div>
+                <h1>{t("待发送文件")}</h1>
+                <p role="status">
+                  {scanStatus ? t("正在准备 · {count} 个文件", { count: scanStatus.files_found })
+                    : preparing ? t("正在准备…")
+                    : plan ? t("{count} 个文件 · {size}", { count: plan.file_count, size: formatBytes(plan.total_bytes) })
+                    : t("{count} 个路径", { count: selectedPaths.length })}
+                </p>
+              </div>
+              <Button size="xs" variant="secondary" onClick={clearQueue} disabled={preparing}>{t("清空")}</Button>
             </div>
-            <button
-              className="btn-mini is-primary"
-              disabled={busy === "receive"}
-              onClick={() => void startReceive({ silent: true })}
-              type="button"
-            >
-              打开收件
-            </button>
-          </div>
-        )}
-      </section>
-
-      {/* 设备列表：点发送 / 拖文件到行 */}
-      <section className="home-devices">
-        <div className="page-section-title">
-          {dragActive ? "拖到设备上松手即发" : "附近的设备"}
-        </div>
-        {rows.length === 0 ? (
-          <div className="home-empty">
-            <div className="home-empty-title">还没有发现设备</div>
-            <p>
-              确认对方也打开了 NekoDrop 且在同一网络；或打开收件等对方主动发来，
-              手里有对方连接码时也可以直接按码发送。
-            </p>
-            <div className="home-empty-actions">
-              {!receiveSession && (
-                <button
-                  className="btn-mini is-primary"
-                  disabled={busy === "receive"}
-                  onClick={() => void startReceive({ silent: true })}
-                  type="button"
-                >
-                  打开收件
-                </button>
-              )}
-              <button className="btn-mini" onClick={() => setCodeOpen(true)} type="button">
-                通过连接码发送
-              </button>
+            <ul aria-label={t("待发送文件")}>
+              {selectedPaths.map((path) => (
+                <li key={path}>
+                  <RiFile3Line aria-hidden />
+                  <span title={path}>{lastPathSegment(path)}</span>
+                  <CloseButton size="xs" aria-label={t("移除 {name}", { name: lastPathSegment(path) })} onClick={() => removePath(path)} disabled={preparing} />
+                </li>
+              ))}
+            </ul>
+            <div className="nd-stage-actions">
+              <Button leadingIcon={RiAddLine} size="small" onClick={() => void pickFiles()} disabled={preparing}>{t("添加文件")}</Button>
+              <Button leadingIcon={RiFolderOpenLine} size="small" variant="secondary" onClick={() => void pickFolders()} disabled={preparing}>{t("添加文件夹")}</Button>
             </div>
           </div>
-        ) : (
-          <div className="list">
-            {rows.map((row) =>
-              row.raw ? (
-                <div
-                  className={`list-row ${dragActive ? "is-drop-hint" : ""}`}
-                  data-device-drop-id={row.id}
-                  key={row.id}
-                >
-                  <DeviceAvatar name={row.name} online />
-                  <div className="row-main">
-                    <div className="row-title">{row.name}</div>
-                    <div className="row-sub">{row.sub}</div>
-                  </div>
-                  <div className="row-ops" style={{ opacity: 1 }}>
-                    <button
-                      className="btn-mini"
-                      onClick={() => {
-                        setSelectedDeviceId(row.id);
-                        setMode("send");
-                      }}
-                      type="button"
-                    >
-                      选为文本目标
-                    </button>
-                    <button
-                      className="btn-mini is-primary"
-                      onClick={() => void pickAndSend(row.raw as DeviceDto)}
-                      type="button"
-                    >
-                      发送文件…
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <div className="list-row is-offline-row" key={row.id}>
-                  <DeviceAvatar name={row.name} online={false} />
-                  <div className="row-main">
-                    <div className="row-title">{row.name}</div>
-                    <div className="row-sub">{row.sub}</div>
-                  </div>
-                </div>
-              )
-            )}
-          </div>
         )}
-      </section>
+      </div>
 
-      {/* 资料包（折叠表单） */}
-      <section className="home-code">
-        {bundleOpen ? (
-          <div className="bundle-mini">
-            <div className="bundle-mini-row">
-              <span className="mini-label">资料包</span>
-              <input
-                onChange={(event) => setManualBundleDisplayName(event.target.value)}
-                placeholder="名称"
-                value={manualBundleDisplayName}
-              />
-              <select onChange={(event) => setManualBundleType(event.target.value)} value={manualBundleType}>
-                {BUNDLE_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="bundle-mini-row">
-              <span className="mini-label">来源</span>
-              <input
-                onChange={(event) => setManualBundleSourceApp(event.target.value)}
-                placeholder="来源应用"
-                value={manualBundleSourceApp}
-              />
-              <button className="btn-mini" onClick={chooseManualBundleSourceDir} type="button">
-                {manualBundleSourcePath ? "已选择目录" : "选择目录"}
-              </button>
-              <button
-                className="btn-mini is-primary"
-                disabled={!manualBundleSourcePath}
-                onClick={() => void createManualBundleForSend()}
-                type="button"
-              >
-                创建并发送
-              </button>
-              <button className="btn-mini" onClick={() => setBundleOpen(false)} type="button">
-                收起
-              </button>
-            </div>
-          </div>
-        ) : (
-          <button className="home-code-toggle" onClick={() => setBundleOpen(true)} type="button">
-            <Icon name="package" /> 从目录打包发送（资料包）
-          </button>
-        )}
-      </section>
+      <TransferTimeline />
 
-      {/* 连接码发送（折叠） */}
-      <section className="home-code">
-        {codeOpen ? (
-          <div className="home-code-open">
-            <input
-              autoFocus
-              className="home-code-input"
-              onChange={(event) => setConnectionCode(event.target.value)}
-              placeholder="粘贴对方连接码（支持局域网与跨网码）"
-              spellCheck={false}
-              value={connectionCode}
-            />
-            <button
-              className="btn-mini is-primary"
-              disabled={connectionCode.trim().length === 0 || busy === "send"}
-              onClick={() => void sendCurrentTransfer()}
-              type="button"
-            >
-              按码发送…
-            </button>
-            <button className="btn-mini" onClick={() => setCodeOpen(false)} type="button">
-              收起
-            </button>
-          </div>
-        ) : (
-          <button className="home-code-toggle" onClick={() => setCodeOpen(true)} type="button">
-            <Icon name="link" /> 通过连接码发送（对方不在列表时）
-          </button>
-        )}
-      </section>
+      {showBundle && <BundleComposer id={bundleId} disabled={preparing || submitting} onClose={() => setShowBundle(false)} />}
 
-      {/* 底部文本发送条 */}
-      <div className="home-composer">
-        <span className="home-composer-target">
-          {target ? (
-            <>
-              <Icon name="laptop" /> {target.name}
-            </>
-          ) : (
-            "未选目标"
-          )}
-        </span>
-        <textarea
-          onChange={(event) => setText(event.target.value)}
+      <div className="nd-composer">
+        <button
+          type="button"
+          className="nd-composer-chip"
+          title={t("选择文件加入发送清单")}
+          aria-label={t("选择文件")}
+          disabled={preparing}
+          onClick={() => void pickFiles()}
+        >
+          <RiAddLine aria-hidden />
+          <span>{t("文件")}</span>
+        </button>
+        <button
+          type="button"
+          className="nd-composer-chip"
+          title={t("将目录打包为资料包（Skill / 会话 / 工作区），对方可在收件箱一键导入")}
+          aria-label={t("打包资料包")}
+          aria-expanded={showBundle}
+          aria-controls={bundleId}
+          onClick={() => setShowBundle((open) => !open)}
+        >
+          <RiArchiveStackLine aria-hidden />
+          <span>{t("打包资料包")}</span>
+        </button>
+
+        <span className="nd-composer-sep" aria-hidden />
+
+        <TextareaBase
+          aria-label={t("发送文本消息")}
+          placeholder={t("输入要发送的文本，按 ⌘↩ 直接发送…")}
+          className="nd-composer-input"
+          rows={1}
+          resize="none"
+          value={text}
+          onChange={(event) => setText(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) {
               event.preventDefault();
-              void submitText();
+              void send(event);
             }
           }}
-          placeholder={
-            target ? "输入文本，⌘↩ 发送（也可拖文件到上方设备行）" : "先在上方选择目标设备，输入文本 ⌘↩ 发送"
-          }
-          rows={1}
-          value={text}
         />
-        <button
-          aria-label="发送文本"
-          className="home-composer-send"
-          disabled={text.trim().length === 0 || !target}
-          onClick={() => void submitText()}
-          title={target ? `发送至 ${target.name}（⌘↩）` : "先选目标"}
-          type="button"
+
+        <Button
+          className="nd-send-action"
+          type="submit"
+          leadingIcon={RiArrowUpLine}
+          variant="primary"
+          disabled={!canSend}
+          title={targetLabel}
         >
-          <Icon name="arrow-up" />
-        </button>
+          {busy === "send"
+            ? t("加入队列")
+            : hasPayload && !hasTarget
+              ? t("先选目标")
+              : hasTarget && byCode
+                ? t("发至连接码")
+                : hasTarget && targetName && !byCode
+                  ? t("发送给 {name}", { name: targetName })
+                  : t("发送")}
+        </Button>
       </div>
-    </div>
+    </form>
+  );
+}
+
+const BUNDLE_TYPES = ["skill", "session", "workspace", "agent_profile", "config_snapshot"] as const;
+
+function BundleComposer({ id, disabled, onClose }: { id: string; disabled: boolean; onClose: () => void }) {
+  const {
+    manualBundleType, setManualBundleType, manualBundleDisplayName, setManualBundleDisplayName,
+    manualBundleSourceApp, setManualBundleSourceApp, manualBundleSourcePath, chooseManualBundleSourceDir,
+    createManualBundleForSend, t
+  } = useAppContext();
+  return (
+    <section id={id} className="nd-bundle-tray" aria-label={t("打包资料包")}>
+      <div className="nd-bundle-head">
+        <div className="nd-bundle-head-copy">
+          <strong>{t("打包资料包")}</strong>
+          <span className="nd-inline-help">{t("将目录封装为 Skill / 会话 / 工作区资料包，对方可在收件箱一键导入")}</span>
+        </div>
+        <CloseButton size="xs" aria-label={t("收起资料包")} title={t("收起资料包")} onClick={onClose} />
+      </div>
+      <div className="nd-bundle-draft">
+        <Input size="small" aria-label={t("资料包名称")} placeholder={t("资料包名称")} value={manualBundleDisplayName} onChange={setManualBundleDisplayName} />
+        <Input size="small" aria-label={t("来源应用")} placeholder={t("来源应用")} value={manualBundleSourceApp} onChange={setManualBundleSourceApp} />
+        <Select aria-label={t("资料包类型")} size="small" selectedKey={manualBundleType} onSelectionChange={setManualBundleType}>
+          {BUNDLE_TYPES.map((type) => <SelectItem key={type} id={type}>{type}</SelectItem>)}
+        </Select>
+        <Button variant="secondary" size="small" title={manualBundleSourcePath} onClick={() => void chooseManualBundleSourceDir()}>
+          {manualBundleSourcePath ? lastPathSegment(manualBundleSourcePath) : t("选择来源目录")}
+        </Button>
+        <Button variant="primary" size="small" disabled={disabled || !manualBundleSourcePath} onClick={() => void createManualBundleForSend()}>
+          {t("加入发送清单")}
+        </Button>
+      </div>
+    </section>
   );
 }

@@ -3,9 +3,9 @@ export type BusyMode =
   | "stop-receive" | "receive-policy" | "device-name" | "cancel-transfer" | "pair"
   | "forget" | "history" | "resend" | "bundle-import" | "open";
 
-export type ComposerMode = "overview" | "home" | "send" | "receive" | "devices" | "transfers" | "settings";
+export type ComposerMode = "overview" | "home" | "send" | "receive" | "devices" | "transfers" | "remote" | "settings";
 export type AppearanceMode = "light" | "dark";
-export type ReceivePolicyMode = "always_ask" | "block_all";
+export type ReceivePolicyMode = "always_ask" | "auto_accept_trusted" | "block_all";
 
 export type TransferMetrics = {
   speedBytesPerSecond: number | null;
@@ -28,7 +28,7 @@ export function saveSendQueue(queue: QueuedSend[]) {
   }
 }
 
-/** 读取持久化队列：格式坏/字段缺一律丢弃该条，绝不把垃圾放进发送链 */
+/** 读取持久化队列：格式坏/字段缺/null 一律只丢弃该条，绝不污染或清空其余有效项 */
 export function loadSendQueue(): QueuedSend[] {
   try {
     const raw = localStorage.getItem(SEND_QUEUE_STORAGE_KEY);
@@ -37,6 +37,7 @@ export function loadSendQueue(): QueuedSend[] {
     if (!Array.isArray(parsed)) return [];
     const valid: QueuedSend[] = [];
     for (const item of parsed) {
+      if (!item || typeof item !== "object") continue;
       const entry = item as Partial<QueuedSend>;
       if (
         typeof entry.id === "string" &&
@@ -54,6 +55,7 @@ export function loadSendQueue(): QueuedSend[] {
           label: entry.label,
           enqueuedAtMs: entry.enqueuedAtMs,
           paused: Boolean(entry.paused),
+          ...(typeof entry.retryOf === "number" ? { retryOf: entry.retryOf } : {}),
         });
       }
     }
@@ -91,7 +93,13 @@ export function resetTransferMetrics(current: TransferMetrics): TransferMetrics 
 
 export function readInitialAppearance(): AppearanceMode {
   if (typeof window === "undefined") return "light";
-  return window.localStorage.getItem(APPEARANCE_STORAGE_KEY) === "dark" ? "dark" : "light";
+  try {
+    const saved = window.localStorage.getItem(APPEARANCE_STORAGE_KEY);
+    if (saved === "light" || saved === "dark") return saved;
+    return window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } catch {
+    return "light";
+  }
 }
 
 export function errorMessage(error: unknown): string {
@@ -101,7 +109,7 @@ export function errorMessage(error: unknown): string {
 }
 
 export function normalizeReceivePolicy(policy: string): ReceivePolicyMode {
-  return policy === "block_all" ? "block_all" : "always_ask";
+  return policy === "block_all" || policy === "auto_accept_trusted" ? policy : "always_ask";
 }
 
 export function portFromBindAddr(addr: string): number | null {
@@ -179,6 +187,8 @@ export interface QueuedSend {
   enqueuedAtMs: number;
   /** 暂停的条目不自动出队，等"继续"唤醒 / paused entries wait for resume */
   paused?: boolean;
+  /** 正在执行中的队列项：保留在持久化队列中直至执行结束，崩溃重启可自动恢复 */
+  inFlight?: boolean;
   /** 自动重试次数（上限 1，防死循环） */
   retryOf?: number;
 }
@@ -190,9 +200,9 @@ export function enqueueSend(queue: QueuedSend[], entry: QueuedSend): QueuedSend[
   return [...queue, entry];
 }
 
-/** 出队第一条未暂停的条目（保持其余顺序）/ pop first non-paused entry */
+/** 出队第一条未暂停且未在执行中的条目（保持其余顺序） */
 export function dequeueSend(queue: QueuedSend[]): { head: QueuedSend | null; rest: QueuedSend[] } {
-  const index = queue.findIndex((entry) => !entry.paused);
+  const index = queue.findIndex((entry) => !entry.paused && !entry.inFlight);
   if (index === -1) return { head: null, rest: queue };
   const head = queue[index];
   const rest = queue.filter((_, i) => i !== index);

@@ -134,6 +134,7 @@ mod devices;
 mod history;
 mod local_bridge;
 mod receive;
+mod remote_access;
 mod send;
 mod settings;
 
@@ -142,6 +143,7 @@ pub(crate) use devices::*;
 pub(crate) use history::*;
 pub(crate) use local_bridge::*;
 pub(crate) use receive::*;
+pub(crate) use remote_access::*;
 pub(crate) use send::*;
 pub(crate) use settings::*;
 
