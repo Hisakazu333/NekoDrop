@@ -1,10 +1,12 @@
-# NekoDrop
+# NekoLattice
+
+> **品牌迁移 / Renaming:** 原 NekoDrop 更名为 NekoLattice，原 NekoLink 通信底座更名为 NekoLattice Core，对外协议称 NekoLattice Protocol。品牌迁移不改变现有协议与设备身份。旧版 v0.1.1 安装包仍使用原名；仓库地址暂保留，官方发布渠道不变。详见[迁移说明](docs/dev/BRAND_MIGRATION.md)。
 
 **面向人和 AI Agent 的跨设备通信、数据传输与远程操作。**
 
 在 macOS 和 Windows 之间直接传输文件、文件夹、文本和结构化资料包；在可信设备之间访问远程工作区、编辑文件和运行终端命令。局域网自动发现，跨网络可选 iroh / QUIC 直连或中继，不需要云盘中转。
 
-NekoDrop 是 **NekoLink 通用设备通信技术底座的独立桌面实现**，也是 NekoPapa 桌面 AI Agent 与 NekoBuddy 移动端后续跨设备协作的基础。三款产品共用同一套设备身份、传输协议、安全会话和操作契约，而不是分别开发三套互传系统。
+NekoLattice 是 **NekoLattice Core 通用设备通信技术底座的独立桌面实现**，也是 NekoPapa 桌面 AI Agent 与 NekoBuddy 移动端后续跨设备协作的基础。三款产品共用同一套设备身份、传输协议、安全会话和操作契约，而不是分别开发三套互传系统。
 
 [![CI](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/Hisakazu333/NekoDrop)](https://github.com/Hisakazu333/NekoDrop/releases)
@@ -18,22 +20,22 @@ NekoDrop 是 **NekoLink 通用设备通信技术底座的独立桌面实现**，
 >
 > `neko-drop[.]com` 并非本仓库公布的官方发布渠道。据 [Issue #270](https://github.com/Hisakazu333/NekoDrop/issues/270) 报告，该网站疑似冒用项目名称并提供未经核验的 Windows 安装包。请勿下载或运行其文件，也不要为此绕过 SmartScreen 或授予管理员权限。
 >
-> NekoDrop 官方安装包请仅从 [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) 下载，并核对对应版本的 `SHA256SUMS.txt`。如已运行可疑安装包，请停止使用，断开网络并进行安全检查。
+> NekoLattice 官方安装包请仅从 [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) 下载，并核对对应版本的 `SHA256SUMS.txt`。如已运行可疑安装包，请停止使用，断开网络并进行安全检查。
 >
 > `neko-drop[.]com` is not an official distribution channel listed by this repository. [Issue #270](https://github.com/Hisakazu333/NekoDrop/issues/270) reports suspected impersonation and an unverified Windows installer. Do not download or run files from that site, bypass SmartScreen, or grant administrator privileges to those files.
 >
-> Download official NekoDrop installers only from [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) and verify them against the release's `SHA256SUMS.txt`. If you have already run a suspicious installer, stop using it, disconnect from the network, and investigate the device.
+> Download official NekoLattice installers only from [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) and verify them against the release's `SHA256SUMS.txt`. If you have already run a suspicious installer, stop using it, disconnect from the network, and investigate the device.
 
 ## 一套技术，三种产品
 
 | 产品 / 技术 | 负责什么 | 接入状态 |
 | --- | --- | --- |
-| **NekoLink** | 通用设备通信协议：身份、配对、加密会话、传输、Bundle 与操作消息 | 协议及核心传输已在 NekoDrop 落地 |
-| **NekoDrop** | 独立桌面传输工具、设备管理、远程工作区与本机应用接入 | 桌面互传已接入；远程工作区实验中 |
-| **NekoPapa** | 桌面 AI Agent：理解任务、规划步骤、调用工具与执行工作 | 规划复用 NekoLink / NekoDrop 技术底座；本仓库尚未完成产品接入 |
-| **NekoBuddy** | 移动端 AI 学习与陪伴：个人设备入口、移动端交互与任务协作 | 规划复用 NekoLink 通用传输技术；本仓库尚未实现移动端互通 |
+| **NekoLattice Core / Protocol** | 通用设备通信协议：身份、配对、加密会话、传输、Bundle 与操作消息 | 协议及核心传输已在 NekoLattice 落地 |
+| **NekoLattice** | 独立桌面传输工具、设备管理、远程工作区与本机应用接入 | 桌面互传已接入；远程工作区实验中 |
+| **NekoPapa** | 桌面 AI Agent：理解任务、规划步骤、调用工具与执行工作 | 规划复用 NekoLattice Core / NekoLattice 技术底座；本仓库尚未完成产品接入 |
+| **NekoBuddy** | 移动端 AI 学习与陪伴：个人设备入口、移动端交互与任务协作 | 规划复用 NekoLattice Core 通用传输技术；本仓库尚未实现移动端互通 |
 
-NekoDrop 不绑定某个模型、Agent 框架或私有应用数据格式。未来其他应用也可以通过 Adapter / Local Bridge 接入相同的通信技术。模型推理、任务规划、学习与陪伴逻辑由上层产品负责；NekoLink 不承担这些职责。
+NekoLattice 不绑定某个模型、Agent 框架或私有应用数据格式。未来其他应用也可以通过 Adapter / Local Bridge 接入相同的通信技术。模型推理、任务规划、学习与陪伴逻辑由上层产品负责；NekoLattice Core 不承担这些职责。
 
 ## 核心能力
 
@@ -46,7 +48,7 @@ NekoDrop 不绑定某个模型、Agent 框架或私有应用数据格式。未�
 | 可信设备网络 | 长期设备身份、配对、公钥绑定、可信自动接收 | 已接入 |
 | 可靠传输 | 持久化发送队列、限速、取消、暂停 / 继续、断点续传、重试与历史 | 已接入 |
 | 远程工作区 | 浏览、创建、编辑、重命名、删除文件；目标端 Shell | 实验中，仅按局域网场景设计 |
-| NekoLink Bundle | session / skill / workspace / agent profile / config snapshot 的结构化打包、校验、暂存、导入和撤回 | 部分接入 |
+| NekoLattice Bundle | session / skill / workspace / agent profile / config snapshot 的结构化打包、校验、暂存、导入和撤回 | 部分接入 |
 | Local Bridge | 本机授权、Bundle 发送/导入/撤回、状态查询、事件轮询 | 部分接入 |
 | Headless CLI | 无界面传输计划、收件、发件、文本快送 | 已接入 |
 | Agent 跨设备任务 | 能力发现、授权后的任务调用、进度、结果、取消 | 规划；不等同于现有远程 Shell |
@@ -63,7 +65,7 @@ NekoDrop 不绑定某个模型、Agent 框架或私有应用数据格式。未�
 
 ## 长期愿景：Personal Computing Fabric
 
-NekoLink 的长期目标不只是让 Agent 能够远程操作电脑，而是让用户拥有的多台设备形成一个**个人分布式计算环境**。文件、应用、算力、硬件与工作状态可以按权限跨设备使用，用户和 Agent 都能受益。
+NekoLattice Core 的长期目标不只是让 Agent 能够远程操作电脑，而是让用户拥有的多台设备形成一个**个人分布式计算环境**。文件、应用、算力、硬件与工作状态可以按权限跨设备使用，用户和 Agent 都能受益。
 
 | 探索方向 | 可能的使用场景 |
 | --- | --- |
@@ -78,17 +80,17 @@ NekoLink 的长期目标不只是让 Agent 能够远程操作电脑，而是让�
 | 临时协作空间 | 通过限时授权共享指定资源、工具与任务，不开放整台设备 |
 | 跨设备交互与状态 | 授权通知、单应用窗口交互、设备可用能力与任务状态 |
 
-以上是长期技术探索，不是当前版本功能或已承诺的交付计划。现有 NekoDrop 仍可作为独立传输产品使用；NekoPapa（桌面 Agent）与 NekoBuddy（移动端）是共享底座的上层产品，不是互通的必要前提。
+以上是长期技术探索，不是当前版本功能或已承诺的交付计划。现有 NekoLattice 仍可作为独立传输产品使用；NekoPapa（桌面 Agent）与 NekoBuddy（移动端）是共享底座的上层产品，不是互通的必要前提。
 
 详见 [长期技术愿景](docs/product/VISION.md)，已确定的阶段目标仍以 [ROADMAP.md](docs/product/ROADMAP.md) 为准。
 
 ## 全景架构
 
-NekoLink 负责通用通信语义，具体产品通过适配层接入；现有桌面传输和实验远程工作区作为协议的实际使用方。
+NekoLattice Core 负责通用通信语义，具体产品通过适配层接入；现有桌面传输和实验远程工作区作为协议的实际使用方。
 
 ```mermaid
 flowchart TD
-    ND["NekoDrop · 桌面互传 / 远程工作区"]
+    ND["NekoLattice · 桌面互传 / 远程工作区"]
     NP["NekoPapa · 桌面 AI Agent（规划接入）"]
     NB["NekoBuddy · 移动端（规划接入）"]
     APP["其他应用 / 自动化脚本"]
@@ -99,7 +101,7 @@ flowchart TD
     NP -.-> BR
     NB -.-> SDK
     APP --> BR
-    subgraph NL["NekoLink 通用通信底座"]
+    subgraph NL["NekoLattice Core 通用通信底座"]
         ID["设备身份 / 可信配对"]
         SES["认证加密会话 / 消息信封 / 能力声明"]
         DATA["文件与文本 / Bundle"]
@@ -184,14 +186,14 @@ permissions.json  权限及导入声明
 
 ### Local Bridge / Adapter
 
-本机应用可以通过仅绑定 loopback 的 `POST /bridge/request` 接入 NekoDrop，而非直接暴露公网控制 API。
+本机应用可以通过仅绑定 loopback 的 `POST /bridge/request` 接入 NekoLattice，而非直接暴露公网控制 API。
 
 | 接口 | 当前用途 |
 | --- | --- |
 | `devices.list` | 查询设备 |
 | `bundle.detail` | 查询资料包与导入状态 |
 | `bundle.send` | 请求发送 Bundle |
-| `bundle.import` | 请求导入 NekoDrop 本机导入区 |
+| `bundle.import` | 请求导入 NekoLattice 本机导入区 |
 | `bundle.rollback` | 请求撤回本机导入区的导入 |
 | `transfer.status` | 查询传输状态 |
 | `events.poll` | 短等待事件轮询 |
@@ -218,14 +220,14 @@ permissions.json  权限及导入声明
 | --- | --- |
 | 手机继续电脑上的任务 | NekoBuddy 取得明确授权的任务摘要或资料 → NekoPapa 接续任务 → 返回进度及结果 |
 | 桌面 Agent 调用另一台电脑 | NekoPapa 选择可信节点与所需能力 → 用户授权 → 目标设备执行受控操作 → 返回结果 |
-| 工作区迁移 | 选择项目片段 → 导出 Bundle → NekoLink 传输 → 目标应用预览与导入 |
-| 人工与 Agent 协作 | 用户在 NekoDrop 确认文件与操作 → Agent 观察动作结果 → 根据真实反馈继续任务 |
+| 工作区迁移 | 选择项目片段 → 导出 Bundle → NekoLattice Core 传输 → 目标应用预览与导入 |
+| 人工与 Agent 协作 | 用户在 NekoLattice 确认文件与操作 → Agent 观察动作结果 → 根据真实反馈继续任务 |
 
 ```mermaid
 sequenceDiagram
     participant A as NekoBuddy / NekoPapa
     participant B as 接入层
-    participant L as NekoLink
+    participant L as NekoLattice Core
     participant D as 可信目标设备
     A->>B: 提交任务 / 资料请求
     B->>B: 能力检查与授权（规划）
@@ -243,17 +245,17 @@ sequenceDiagram
 
 | 平台 | 产品入口 | 当前状态 |
 | --- | --- | --- |
-| macOS Apple Silicon / Intel | NekoDrop 桌面端 | 已提供 DMG |
-| Windows 10 / 11 x64 | NekoDrop 桌面端 | 已提供 NSIS 安装包 |
+| macOS Apple Silicon / Intel | NekoLattice 桌面端 | 已提供 DMG |
+| Windows 10 / 11 x64 | NekoLattice 桌面端 | 已提供 NSIS 安装包 |
 | Linux / 无 UI 环境 | Rust sidecar CLI | 可从源码构建；无正式 Linux 桌面安装包 |
 | Android / iOS / HarmonyOS 等移动平台 | NekoBuddy（规划） | 具体平台接入范围以实际实现为准 |
 | NAS / 其他 Agent 节点 | 通用协议与适配层（规划） | 未完成产品接入 |
 
-NekoDrop 不是 AirDrop、Quick Share 或 LocalSend 的原生互操作实现，当前互传要求对端运行兼容 NekoLink 的客户端或 CLI。
+NekoLattice 不是 AirDrop、Quick Share 或 LocalSend 的原生互操作实现，当前互传要求对端运行兼容 NekoLattice Core 的客户端或 CLI。
 
 ## 下载与安装
 
-**唯一官方安装包渠道：[GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases)。** 当前已发布版本 [v0.1.1](https://github.com/Hisakazu333/NekoDrop/releases/tag/v0.1.1)：
+**唯一官方安装包渠道：[GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases)。** 当前已发布版本（旧品牌 NekoDrop）[v0.1.1](https://github.com/Hisakazu333/NekoDrop/releases/tag/v0.1.1)：
 
 | 文件 | 适用设备 |
 | --- | --- |
@@ -277,7 +279,7 @@ Get-FileHash .\NekoDrop_0.1.1_x64-setup.exe -Algorithm SHA256
 
 ### 快速开始
 
-1. 两台电脑打开 NekoDrop，确认接收目录和网络访问权限。
+1. 两台电脑打开 NekoLattice，确认接收目录和网络访问权限。
 2. 在设备列表发现对方并配对；或使用接收端连接码、IP:端口。
 3. 选择文件、文件夹或文本，拖到目标设备或点击发送。
 4. 接收方确认，等待传输及完整性校验结束。可信自动接收仅在认证会话、公钥匹配时生效。
@@ -338,13 +340,13 @@ macOS 打包：`./scripts/package-desktop.sh --dmg`；Windows 打包：`npm run 
 
 ## 安全、隐私与贡献
 
-NekoDrop 不要求云盘账号，不在中心服务器保存用户传输文件；启用公共中继时须接受连接元数据可见这一边界。设备身份私钥的 OS Keychain / Credential Manager 存储、密钥轮换仍待完善。
+NekoLattice 不要求云盘账号，不在中心服务器保存用户传输文件；启用公共中继时须接受连接元数据可见这一边界。设备身份私钥的 OS Keychain / Credential Manager 存储、密钥轮换仍待完善。
 
 发现缺陷请提交 [Issues](https://github.com/Hisakazu333/NekoDrop/issues)，提供版本、操作系统、复现步骤和脱敏日志；不要上传私钥、令牌或未经脱敏的个人数据。涉及未公开安全漏洞时，优先联系维护者，避免公开可直接利用的细节。
 
 ### 参与开源贡献 / Contributing
 
-NekoDrop 欢迎公开 Issue、Fork 和 Pull Request，也欢迎长期参与协议、网络、Rust 系统工程、跨设备应用与测试的开发者。参与为自愿、无薪的开源合作，不要求全职，不授予核心仓库写入或发布权限。
+NekoLattice 欢迎公开 Issue、Fork 和 Pull Request，也欢迎长期参与协议、网络、Rust 系统工程、跨设备应用与测试的开发者。参与为自愿、无薪的开源合作，不要求全职，不授予核心仓库写入或发布权限。
 
 - 从 [good first issue](https://github.com/Hisakazu333/NekoDrop/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22good%20first%20issue%22) 或 [help wanted](https://github.com/Hisakazu333/NekoDrop/issues?q=is%3Aissue%20is%3Aopen%20label%3A%22help%20wanted%22) 选择任务；较大的设计先开 Issue 讨论。
 - Fork 仓库，从上游 `develop` 创建主题分支，向 `develop` 提交 PR。请先读 [贡献指南](CONTRIBUTING.md) 与 [工程约定](AGENTS.md)。
@@ -356,6 +358,6 @@ External contributions are welcome via forks and pull requests to `develop`. Thi
 
 [Apache License 2.0](LICENSE)。第三方组件保留各自授权，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-NekoDrop 为独立项目，与同名项目或未经授权的下载网站无隶属或官方认可关系。NekoPapa、NekoBuddy 等上层产品的授权与发布政策各自独立，不因共享 NekoLink 通信技术而自动适用本仓库的许可证。
+NekoLattice（原 NekoDrop）为独立项目，与其他同名项目或未经授权的下载网站无隶属或官方认可关系。NekoPapa、NekoBuddy 等上层产品的授权与发布政策各自独立，不因共享 NekoLattice Core 通信技术而自动适用本仓库的许可证。
 
 [![Star History Chart](https://api.star-history.com/svg?repos=Hisakazu333/NekoDrop&type=Date)](https://star-history.com/#Hisakazu333/NekoDrop&Date)

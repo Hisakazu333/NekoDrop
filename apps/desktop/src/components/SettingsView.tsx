@@ -186,7 +186,7 @@ export function SettingsView() {
                 <div className="text-caption-1-medium text-text-tertiary">{t("显示在其他设备的附近列表中")}</div>
               </div>
               <div className="flex items-center gap-2">
-                <Input id="device-name" aria-label={t("设备名称")} size="small" placeholder={snapshot?.device_name ?? "NekoDrop"}
+                <Input id="device-name" aria-label={t("设备名称")} size="small" placeholder={snapshot?.device_name ?? "NekoLattice"}
                   value={deviceNameInput} onChange={setDeviceNameInput} className="w-[180px]" />
                 <Button variant="primary" size="xs" disabled={!deviceNameInput.trim() || deviceNameInput.trim() === snapshot?.device_name}
                   onClick={() => void saveDeviceName()}>{t("保存")}</Button>
