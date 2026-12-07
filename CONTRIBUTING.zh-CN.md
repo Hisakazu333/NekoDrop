@@ -106,8 +106,8 @@ git push -u origin fix/transfer-timeout
 - 一个 PR 只做一件事；关联 Issue，说明实现与验证证据、已知限制。
 - 在自己的 Fork 更新主题分支；必要时 fetch upstream 后 rebase 自己的主题分支并解决冲突。不要重写上游共享分支。
 - 维护者确认通过 CI、代码审查及安全边界后方可合并；日常 PR 默认 squash。
-- 发布 PR 由所有者从 develop 向 main 发起；紧急安全修复或维护者治理文档可从 main 开独立 PR。
-- 发布合并后由所有者用保留历史的 main → develop 同步合并（必要时开同步分支处理冲突），同步 PR 使用 merge commit，而不是 squash；main 仍保持线性历史。不得用 reset/force push 覆盖共享 develop，也不得丢弃未发布改动。
+- 所有工作分支（包括治理文档及紧急安全修复）均向 develop 提 PR；只有所有者从 develop 向 main 发起发布 PR。仅保留 main / develop 两条长期分支，每项工作一个主题分支，合并后删除。
+- 发布后保留历史并同步 main，优先随下一项工作分支完成；包含历史同步的 PR 使用 merge commit 而非 squash。main 保持线性历史，禁止 reset/force push 覆盖共享 develop 或丢弃未发布改动。
 
 ## 提交规范
 
