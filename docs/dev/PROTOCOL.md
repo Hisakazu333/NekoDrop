@@ -1,8 +1,10 @@
-# NekoDrop Transfer Protocol
+# NekoLattice Protocol
+
+原 NekoLink 协议的对外名称变更。现有 v1 线格式、schema、加密域分隔标识及 API 契约均保持原样；品牌更名不构成协议版本升级。
 
 ## Goals
 
-NekoLink should be simple, inspectable, and reliable on a local network.
+NekoLattice Core should be simple, inspectable, and reliable on a local network.
 
 It must support:
 
@@ -108,7 +110,7 @@ Desktop builds persist `device_identity.json` in the OS application data directo
 
 ## Envelope
 
-Current control messages are wrapped in a NekoLink envelope:
+Current control messages are wrapped in a NekoLattice Core envelope:
 
 ```json
 {
@@ -148,11 +150,11 @@ companion.state
 state.sync
 ```
 
-NekoDrop's current transfer path uses `device.hello`, `pairing.request`, `pairing.accept`, `pairing.reject`, `session.hello`, `session.ready`, `session.identity`, and `session.control`. Desktop file transfer sends `file.offer`, `file.accept`, and `file.decline` inside encrypted `session.control` envelopes. On the encrypted session path, file payloads are sent as encrypted file frames. The older plain file-frame path remains only as a manual compatibility path.
+NekoLattice's current transfer path uses `device.hello`, `pairing.request`, `pairing.accept`, `pairing.reject`, `session.hello`, `session.ready`, `session.identity`, and `session.control`. Desktop file transfer sends `file.offer`, `file.accept`, and `file.decline` inside encrypted `session.control` envelopes. On the encrypted session path, file payloads are sent as encrypted file frames. The older plain file-frame path remains only as a manual compatibility path.
 
 ### DEVICE_HELLO
 
-Reserved NekoLink identity handshake payload:
+Reserved NekoLattice Core identity handshake payload:
 
 ```json
 {
@@ -164,7 +166,7 @@ Reserved NekoLink identity handshake payload:
     "public_key_fingerprint": "sha256:hex",
     "capabilities": ["file_transfer", "device_pairing"]
   },
-  "app_name": "NekoDrop",
+  "app_name": "NekoLattice",
   "app_version": "0.1.0"
 }
 ```
@@ -398,7 +400,7 @@ When accepted, both sides persist `trusted_devices.json` with the peer device ID
 
 ## Bundle messages
 
-NekoLink bundle is specified in [BUNDLE_SPEC.md](BUNDLE_SPEC.md). The current protocol does not yet define a dedicated `bundle.offer` message kind. The first implementation should carry bundle directories through the existing file transfer path, then detect and validate `bundle.json`, `checksums.json`, `permissions.json`, and `files/` after receive.
+NekoLattice bundle is specified in [BUNDLE_SPEC.md](BUNDLE_SPEC.md). The current protocol does not yet define a dedicated `bundle.offer` message kind. The first implementation should carry bundle directories through the existing file transfer path, then detect and validate `bundle.json`, `checksums.json`, `permissions.json`, and `files/` after receive.
 
 Bundle import is not automatic. Receiving a valid bundle only creates a staged package for an upper layer to inspect and import after explicit confirmation.
 

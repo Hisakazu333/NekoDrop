@@ -1,12 +1,12 @@
-# NekoDrop 文档索引
+# NekoLattice 文档索引
 
-NekoDrop 是 NekoLink 的独立桌面实现：跨设备通信、加密文件传输、远程工作区与应用接入。
+NekoLattice 是 NekoLattice Core 的独立桌面实现：跨设备通信、加密文件传输、远程工作区与应用接入。
 
 文档按读者分组组织。改文档时请保持"链接进索引、索引不失真"。
 
 ## 用户与发布
 
-- [产品定义](product/PRODUCT.md)：NekoDrop 做什么、不做什么。
+- [产品定义](product/PRODUCT.md)：NekoLattice 做什么、不做什么。
 - [当前状态](product/STATUS.md)：什么已实现、什么是实验性、什么在计划中（状态的唯一事实来源）。
 - [路线图](product/ROADMAP.md)：按版本推进的阶段计划。
 - [长期愿景](product/VISION.md)：个人分布式计算与候选扩展方向。
@@ -14,10 +14,12 @@ NekoDrop 是 NekoLink 的独立桌面实现：跨设备通信、加密文件传�
 
 ## 开发者
 
+- [品牌迁移与兼容性](dev/BRAND_MIGRATION.md)：新品牌、旧标识保留范围及发布验收。
+
 - [开发指南](dev/DEVELOPMENT.md)：环境搭建、构建、测试、打包、日常流程。
 - [架构](dev/ARCHITECTURE.md)：workspace 布局与职责边界。
 - [模块](dev/MODULES.md)：模块所有权与依赖方向；分模块文档见 [dev/modules/](dev/modules/)。
-- [协议](dev/PROTOCOL.md)：NekoLink 信封、传输流程、TCP 文件帧。
+- [协议](dev/PROTOCOL.md)：NekoLattice Core 信封、传输流程、TCP 文件帧。
 - [Bundle 规范](dev/BUNDLE_SPEC.md)：资料包 manifest、checksums、权限、暂存与导入。
 - [Adapter 规范](dev/ADAPTER_SPEC.md)：本机应用接入 local bridge 的请求流程；可执行示例见 [examples/generic-adapter/](examples/generic-adapter/)。
 - [安全模型](dev/SECURITY.md)：信任、配对、接收安全与已知边界。

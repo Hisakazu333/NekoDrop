@@ -1,13 +1,13 @@
-# NekoLink 协议层
+# NekoLattice Core 协议层
 
-NekoLink 是个人设备可信通信协议。
+NekoLattice Core 是个人设备可信通信协议。
 
-它不是 NekoDrop 的内部工具类，也不是 TCP/IP 替代品。它是应用层协议，负责把 Mac、Windows、手机、平板、NAS、小主机和 OpenNeko Agent 节点连接成一个可信设备网络。
+它不是 NekoLattice 的内部工具类，也不是 TCP/IP 替代品。它是应用层协议，负责把 Mac、Windows、手机、平板、NAS、小主机和 OpenNeko Agent 节点连接成一个可信设备网络。
 
 ## 1. 定位
 
 ```text
-NekoLink
+NekoLattice Core
   = 设备身份
   + 可信配对
   + 加密会话
@@ -17,7 +17,7 @@ NekoLink
   + Agent / 文件 / 状态消息通道
 ```
 
-NekoLink 要能跑在不同 transport 上：
+NekoLattice Core 要能跑在不同 transport 上：
 
 ```text
 TCP
@@ -206,7 +206,7 @@ IrohTransport
 
 实现见 `crates/nekodrop-network/src/iroh_transport.rs`：接收端支持纯直连（禁中继）和 n0 公共中继两种模式，双向流桥接为同步 TcpStream，上层加密 session / 文件帧栈原样复用。
 
-上层 NekoDrop 只依赖：
+上层 NekoLattice 只依赖：
 
 ```text
 NekoLinkTransport
@@ -245,7 +245,7 @@ Step 7
   TCP connection code 降级为 fallback。
 ```
 
-## 6. NekoLink 消息分类
+## 6. NekoLattice Core 消息分类
 
 ### device
 
@@ -281,7 +281,7 @@ file.complete
 transfer.complete
 ```
 
-用于 NekoDrop 文件互传。
+用于 NekoLattice 文件互传。
 
 ### agent
 
@@ -348,9 +348,9 @@ state_sync
 对方是否需要接收确认
 ```
 
-## 8. 与 NekoDrop 的关系
+## 8. 与 NekoLattice 的关系
 
-NekoDrop 只能调用 NekoLink：
+NekoLattice 只能调用 NekoLattice Core：
 
 ```text
 create_file_offer()
@@ -361,7 +361,7 @@ receive_file_chunks()
 close_transfer()
 ```
 
-NekoDrop 不应该定义：
+NekoLattice 不应该定义：
 
 - device_id 格式
 - pairing 消息格式
@@ -369,13 +369,13 @@ NekoDrop 不应该定义：
 - Agent 消息格式
 - NekoState 消息格式
 
-这些属于 NekoLink。
+这些属于 NekoLattice Core。
 
 ## 9. 与 OpenNeko 的关系
 
-OpenNeko 不应该直接调用 NekoDrop 的文件传输内部函数。
+OpenNeko 不应该直接调用 NekoLattice 的文件传输内部函数。
 
-OpenNeko 应该调用 NekoLink：
+OpenNeko 应该调用 NekoLattice Core：
 
 ```text
 send_agent_command()
@@ -384,11 +384,11 @@ send_file_offer()
 subscribe_state()
 ```
 
-如果 Agent 需要发文件，再由 NekoLink 路由到 NekoDrop 的 file capability。
+如果 Agent 需要发文件，再由 NekoLattice Core 路由到 NekoLattice 的 file capability。
 
 ## 10. 开源边界
 
-NekoLink 最终应该开源。
+NekoLattice Core 最终应该开源。
 
 建议：
 
@@ -405,7 +405,7 @@ MIT OR Apache-2.0
 - third-party licenses
 - contribution guide
 
-不要在 NekoLink 开源仓库放：
+不要在 NekoLattice Core 开源仓库放：
 
 - OpenNeko 私有角色资产
 - 官方 relay 密钥
@@ -414,9 +414,9 @@ MIT OR Apache-2.0
 
 ## 11. 判断标准
 
-NekoLink 成熟的标准：
+NekoLattice Core 成熟的标准：
 
-- NekoDrop 桌面端真实使用
+- NekoLattice 桌面端真实使用
 - 手机端真实使用
 - OpenNeko Agent 能发起跨设备任务
 - 同一套 Envelope 能承载 file / agent / state
