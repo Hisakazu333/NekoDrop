@@ -13,7 +13,7 @@ macOS と Windows 間でファイル、フォルダー、テキスト、構造�
 
 旧 NekoDrop は NekoLattice、旧 NekoLink は NekoLattice Core / Protocol に改名されました。既存の通信形式と端末 ID は維持し、v0.1.1 の配布ファイルは旧名のままです。[移行情報](docs/dev/BRAND_MIGRATION.md)
 
-> [!WARNING]
+> [!CAUTION]
 > **セキュリティ告知（2026-12-08）：** `neko-drop[.]com` は公式配布先ではありません。[Issue #270](https://github.com/Hisakazu333/NekoLattice/issues/270) で名称の無断使用と未検証 Windows インストーラーが報告されています。ダウンロード・実行、SmartScreen の回避、管理者権限の付与をしないでください。GitHub Releases のみを利用し `SHA256SUMS.txt` を確認してください。実行済みの場合は使用を中止し、ネットワークを切断して端末を調査してください。
 
 ## 一つの基盤、三つの製品

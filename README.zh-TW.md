@@ -13,7 +13,7 @@
 
 原 NekoDrop 更名為 NekoLattice，原 NekoLink 更名為 NekoLattice Core / Protocol。既有線上格式與裝置身分保留；v0.1.1 安裝檔仍使用舊名。[品牌遷移](docs/dev/BRAND_MIGRATION.md)
 
-> [!WARNING]
+> [!CAUTION]
 > **安全公告（2026-12-08）：** `neko-drop[.]com` 並非官方發佈管道。[Issue #270](https://github.com/Hisakazu333/NekoLattice/issues/270) 通報疑似冒用名稱及未經驗證的 Windows 安裝檔。請勿下載或執行、繞過 SmartScreen 或授予系統管理員權限。僅從 GitHub Releases 下載並核對 `SHA256SUMS.txt`。若已執行可疑安裝檔，請停止使用、斷開網路並檢查裝置。
 
 ## 一套技術，三種產品

@@ -19,7 +19,7 @@ NekoLattice 是 **NekoLattice Core 通用设备通信技术底座的独立桌面
 
 [下载](#下载与安装) · [核心能力](#核心能力) · [全景架构](#全景架构) · [Agent 接入](#agent-与应用接入) · [长期愿景](#长期愿景personal-computing-fabric) · [技术路线](#技术路线) · [开发文档](#开发与文档) · [参与贡献](CONTRIBUTING.md) · [更新日志](CHANGELOG.md)
 
-> [!WARNING]
+> [!CAUTION]
 > **安全公告 / Security notice (2026-12-08)**
 >
 > `neko-drop[.]com` 并非本仓库公布的官方发布渠道。据 [Issue #270](https://github.com/Hisakazu333/NekoLattice/issues/270) 报告，该网站疑似冒用项目名称并提供未经核验的 Windows 安装包。请勿下载或运行其文件，也不要为此绕过 SmartScreen 或授予管理员权限。

@@ -17,7 +17,7 @@ NekoLattice is the standalone desktop implementation of **NekoLattice Core**, a 
 
 > **Renaming:** Formerly NekoDrop; the NekoLink communication foundation is now NekoLattice Core / Protocol. The brand change does not change existing wire formats or device identities. The published v0.1.1 installers retain their old names. The repository has been renamed to [Hisakazu333/NekoLattice](https://github.com/Hisakazu333/NekoLattice); history and contributions remain intact. See [migration notes](docs/dev/BRAND_MIGRATION.md).
 
-> [!WARNING]
+> [!CAUTION]
 > **Security notice (2026-12-08).** `neko-drop[.]com` is not an official distribution channel. [Issue #270](https://github.com/Hisakazu333/NekoLattice/issues/270) reports suspected impersonation and an unverified Windows installer. Do not download or run files from that site, bypass SmartScreen, or grant administrator privileges to those files.
 >
 > Download only from [GitHub Releases](https://github.com/Hisakazu333/NekoLattice/releases) and check the corresponding `SHA256SUMS.txt`. If you have already run a suspicious installer, stop using it, disconnect from the network and investigate the device.
