@@ -11,7 +11,7 @@ NekoDrop 是 **NekoLink 通用设备通信技术底座的独立桌面实现**，
 [![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)](#平台支持)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
 
-[下载](#下载与安装) · [核心能力](#核心能力) · [全景架构](#全景架构) · [Agent 接入](#agent-与应用接入) · [技术路线](#技术路线) · [开发文档](#开发与文档) · [更新日志](CHANGELOG.md)
+[下载](#下载与安装) · [核心能力](#核心能力) · [全景架构](#全景架构) · [Agent 接入](#agent-与应用接入) · [长期愿景](#长期愿景personal-computing-fabric) · [技术路线](#技术路线) · [开发文档](#开发与文档) · [更新日志](CHANGELOG.md)
 
 > [!WARNING]
 > **安全公告 / Security notice (2026-12-08)**
@@ -60,6 +60,27 @@ NekoDrop 不绑定某个模型、Agent 框架或私有应用数据格式。未�
 - **操作通道**：在可信设备之间操作远端文件系统与终端，未来扩展为具有明确权限的 Agent 工具调用。
 - **上下文通道**：用可校验的 Bundle 迁移 session、skill 和工作区片段，不要求不同应用使用同一数据库。
 - **结果通道**：让调用方看到传输、导入或操作的真实状态，未来统一任务进度、失败恢复与结果返回。
+
+## 长期愿景：Personal Computing Fabric
+
+NekoLink 的长期目标不只是让 Agent 能够远程操作电脑，而是让用户拥有的多台设备形成一个**个人分布式计算环境**。文件、应用、算力、硬件与工作状态可以按权限跨设备使用，用户和 Agent 都能受益。
+
+| 探索方向 | 可能的使用场景 |
+| --- | --- |
+| 统一工作空间与虚拟文件系统 | 在一台电脑按需访问其他设备上的项目、素材与文件版本 |
+| 分布式搜索 | 在设备本地检索文档、代码与知识库，只返回授权范围内的结果 |
+| 应用能力共享 | 调用另一台电脑上的专用软件、转换工具或构建环境 |
+| 硬件与算力共享 | 将推理、渲染或构建交给适合的设备；按需使用存储与外设 |
+| 跨设备自动化 | 下载、文件变化、设备状态等事件触发其他设备的授权任务 |
+| 状态接力与环境迁移 | 在手机或另一台电脑继续任务、恢复工作上下文 |
+| 个人数据保险库 | 加密备份、版本管理、恢复验证与设备丢失后的数据恢复 |
+| 设备能力插件 | 用标准描述与权限契约开放应用及硬件能力 |
+| 临时协作空间 | 通过限时授权共享指定资源、工具与任务，不开放整台设备 |
+| 跨设备交互与状态 | 授权通知、单应用窗口交互、设备可用能力与任务状态 |
+
+以上是长期技术探索，不是当前版本功能或已承诺的交付计划。现有 NekoDrop 仍可作为独立传输产品使用；NekoPapa（桌面 Agent）与 NekoBuddy（移动端）是共享底座的上层产品，不是互通的必要前提。
+
+详见 [长期技术愿景](docs/product/VISION.md)，已确定的阶段目标仍以 [ROADMAP.md](docs/product/ROADMAP.md) 为准。
 
 ## 全景架构
 
@@ -305,6 +326,7 @@ CLI 提供 `plan`、`receive`、`receive-iroh`、`send`、`text`。CLI 的 iroh 
 | [产品定义](docs/product/PRODUCT.md) | 产品职责、目标用户、现有与未来边界 |
 | [当前状态](docs/product/STATUS.md) | 实现事实及限制 |
 | [路线图](docs/product/ROADMAP.md) | 分阶段技术目标 |
+| [长期愿景](docs/product/VISION.md) | 个人分布式计算环境与技术探索 |
 | [架构](docs/dev/ARCHITECTURE.md) · [模块](docs/dev/MODULES.md) | 分层、Rust crate 与调用关系 |
 | [协议](docs/dev/PROTOCOL.md) · [安全](docs/dev/SECURITY.md) | 消息、会话、身份、信任和安全边界 |
 | [Bundle](docs/dev/BUNDLE_SPEC.md) · [Adapter](docs/dev/ADAPTER_SPEC.md) | 应用数据交换与接入契约 |
