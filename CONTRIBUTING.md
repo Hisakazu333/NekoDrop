@@ -1,20 +1,31 @@
 # 贡献指南
 
-感谢你关注 NekoDrop！本文档说明如何参与开发：环境搭建、分支模型、提交规范和 PR 流程。
+NekoDrop 面向所有开发者开放 Issue、Fork、技术讨论与 PR。参与是自愿、无薪的开源合作；不限学历，不要求固定工时，也不因贡献自动取得核心仓库权限。
+
+仓库唯一有权合并上游 PR、管理权限与发布版本的维护者是 [@Hisakazu333](https://github.com/Hisakazu333)。社区可以评审和提出建议，但不能代替所有者作最终合并决定。完整规则见 [GOVERNANCE.md](GOVERNANCE.md)。
+
+## 第一次参与
+
+1. 阅读 [README](README.md)、[当前状态](docs/product/STATUS.md)、[路线图](docs/product/ROADMAP.md) 与 [长期愿景](docs/product/VISION.md)。从 `good first issue`、`help wanted` 或明确的 bug 中选择任务。
+2. 在 Issue 中说明拟解决的问题、方案、影响范围与验证方式；大型改动先获得维护者对范围的确认，避免重复实现。
+3. Fork 仓库，在自己的 Fork 创建主题分支，开发并测试；向上游 `develop` 提交 PR。
+4. 维护者审查后可以要求修改、暂缓或拒绝；CI 通过不代表自动合并。最终是否合并由 @Hisakazu333 决定。
+
+## 参与入口
 
 - 想报告问题或提功能建议：先开 [issue](https://github.com/Hisakazu333/NekoDrop/issues) 讨论。
-- 想报告安全漏洞：看[安全策略](docs/dev/SECURITY.md)，不要在公开 issue 里写漏洞细节。
+- 想报告安全漏洞：看[安全报告流程](SECURITY.md) 与 [安全模型](docs/dev/SECURITY.md)，不要在公开 issue 里写漏洞细节。
 - 参与讨论请遵守[行为准则](CODE_OF_CONDUCT.md)。
 
 ## 项目现状
 
-NekoDrop 处于 beta 收口阶段，当前主线是 macOS / Windows 局域网传输。这个仓库不是云盘，也不是远程控制工具；NekoLink 后续承接 bundle、local bridge、transport 和跨设备 Agent 协作，但协议不能写死到某一个第三方应用里。
+NekoDrop 处于早期 Beta，已有 macOS / Windows 文件互传、认证加密会话、TCP / iroh 跨网传输、实验远程工作区与 Bundle / Local Bridge 基础。NekoLink 面向通用跨设备通信，长期探索个人分布式计算；不绑定特定 Agent 或私有应用格式。当前功能与探索方向分别以 STATUS、ROADMAP 和 VISION 为准。
 
 最适合的 PR 是小的、边界清楚的：
 
-**欢迎**：文档修正、补测试、错误提示改进、打包脚本小修、边界清晰的 protocol / storage 改动、给已有 bug 写复现测试。
+**欢迎**：文档修正、翻译、真实网络测试、错误提示改进、打包脚本小修、边界清晰的 protocol / storage 改动、给已有 bug 写复现测试。
 
-**先开 issue 讨论**：bundle 导入冲突策略、adapter 样例与真实导入导出、local bridge 事件流、key rotation、iroh / relay / P2P、手机端互通。
+**先开 Issue 讨论**：协议或权限变更、Bundle 兼容性、真实应用 Adapter、Bridge 事件流、密钥管理、远程操作、iroh / relay / P2P、移动端及 Linux 适配、资源共享与自动化。探索方向不代表已经安排开发。
 
 **不要直接提 PR**：大 UI 重写、绕过 NekoLink 协议自加传输方式、自动导入 session / skill / workspace、默认同步密钥或隐私目录、把未完成能力写成已完成（[STATUS.md](docs/product/STATUS.md) 是状态的唯一事实来源，README 不得超出它）。
 
@@ -28,17 +39,20 @@ NekoDrop 处于 beta 收口阶段，当前主线是 macOS / Windows 局域网传
 | 平台 | macOS 13+ 或 Windows 10+（Linux 仅供 CI 构建验证） |
 
 ```bash
-# 1. 克隆并安装依赖（仓库根目录是 npm workspace）
-git clone git@github.com:Hisakazu333/NekoDrop.git
+# 在 GitHub 点击 Fork；将 YOUR_GITHUB_ID 换成自己的用户名
+git clone https://github.com/YOUR_GITHUB_ID/NekoDrop.git
 cd NekoDrop
-npm install
+git remote add upstream https://github.com/Hisakazu333/NekoDrop.git
+git fetch upstream
+git switch -c fix/transfer-timeout upstream/develop
+npm ci
 
-# 2. 桌面端开发模式（Tauri dev 窗口 + 热更新）
-npm run tauri:dev          # 或 npm run dev 仅启动前端
+# Tauri 桌面开发（npm run dev 仅启动前端）
+npm run tauri dev
 
-# 3. 发布构建
-npm run build              # tsc + vite build
-npm run tauri:build        # 桌面安装包
+# 前端构建 / 本机桌面构建
+npm run build
+npm run tauri build
 ```
 
 ## 代码结构
@@ -48,11 +62,11 @@ apps/
   desktop/        Tauri 2 桌面应用（React 19 + TypeScript + Vite）
     src/          前端：组件、状态、类型
     src-tauri/    Rust 命令层、应用状态、系统集成
-  sidecar/        无 UI 的 CLI 接收端（兼容明文模式）
+  sidecar/        无 UI 的 CLI，支持文件和文本收发
 crates/
   nekolink-protocol   协议库：信封、加密会话、bundle、local bridge 模型
   nekodrop-core       领域类型：设备、清单、传输任务、配对
-  nekodrop-network    连接码、TCP transport、网络帧
+  nekodrop-network    连接码、TCP / iroh transport、网络帧
   nekodrop-storage    路径安全、checksum、partial/resume、bundle 暂存
   nekodrop-service    收发编排：把 protocol / storage / network 串起来
 docs/              按读者分组：product/ dev/ testing/ examples/ archive/
@@ -67,38 +81,31 @@ scripts/           打包与审计脚本
 - 桌面前端只展示状态和发命令；文件扫描、hash、落盘、信任策略不写在前端。
 - UI 改动与协议 / Rust 改动分 PR 提交。
 
-## 分支模型
-
-自 2026-10 起使用简化的三段式模型，替代旧的 `main / develop / desktop-develop / docs-develop / 个人长期分支` 多分支模型：
+## 分支模型与 PR
 
 ```text
-main      发布主线（受保护：只接受 PR、squash merge、必须过 CI）
-develop   集成分支，所有日常 PR 的目标
-feat|fix|docs|chore/<topic>   从 develop 切出的短生命周期分支
+Fork 的 feat/fix/docs/test/refactor/chore/<topic>
+    -> upstream develop（维护者审查、CI、合并）
+    -> upstream main（维护者 release PR）
+    -> 官方 tag / Release
 ```
 
-日常流程：
+完成改动后：
 
 ```bash
-# 从 develop 开出主题分支
-git checkout develop && git pull --ff-only
-git checkout -b fix/transfer-timeout
-
-# 开发、提交、推送
+git status
+git add <本次改动文件>
+git commit -m "fix(network): handle transfer timeout"
 git push -u origin fix/transfer-timeout
-
-# 开 PR 到 develop；CI 通过后 squash merge 并删除远端分支
 ```
 
-发布流程：定期从 `develop` 向 `main` 发 release PR（squash merge），从 `main` 打 tag、出安装包。
+在 GitHub 新建 PR，base repository 选择 `Hisakazu333/NekoDrop`、base 选择 `develop`，head 选择自己的 Fork 与主题分支。默认分支为 main，请手动核对目标。尚未完成的工作使用 Draft PR。
 
-> 注意：release PR squash 合并后，`develop` 必须立刻重置到 `main`（`git checkout develop && git reset --hard origin/main && git push --force-with-lease origin develop`），否则 squash 产生的平行历史会让下一个 release PR 显示冲突。
-
-规则：
-
-- 一个 PR 只做一件事；不要混合文档、UI、协议、安全、打包。
-- 分支名用 `feat/<topic>`、`fix/<topic>`、`docs/<topic>`、`chore/<topic>`，不使用个人长期分支。
-- 主题分支生命周期尽量短（理想 < 1 周），长期不合并的分支会被清理（重要 WIP 会先打 `archive/<name>` 标签保留）。
+- 一个 PR 只做一件事；关联 Issue，说明实现与验证证据、已知限制。
+- 在自己的 Fork 更新主题分支；必要时 fetch upstream 后 rebase 自己的主题分支并解决冲突。不要重写上游共享分支。
+- 维护者确认通过 CI、代码审查及安全边界后方可合并；日常 PR 默认 squash。
+- 发布 PR 由所有者从 develop 向 main 发起；紧急安全修复或维护者治理文档可从 main 开独立 PR。
+- 发布合并后由所有者用保留历史的 main → develop 同步合并（必要时开同步分支处理冲突），同步 PR 使用 merge commit，而不是 squash；main 仍保持线性历史。不得用 reset/force push 覆盖共享 develop，也不得丢弃未发布改动。
 
 ## 提交规范
 
@@ -117,14 +124,18 @@ chore(deps): 升级 postcss
 
 ## 测试与质量门
 
-提 PR 前在本地跑完并全绿（CI 会重跑同样的检查）：
+提 PR 前按范围运行下列检查，并填写实际结果。CI 会运行其规定的构建、测试与依赖审计；clippy 是额外本地质量检查。纯文档变更检查链接、事实、命令与 diff，不必声称运行了代码测试。
 
 ```bash
-cargo fmt --all                                    # 格式化
+cargo fmt --all --check                            # 格式检查
 cargo clippy --workspace --all-targets             # 静态检查
 cargo test --workspace                             # Rust 全部测试
 node --test apps/desktop/test/*.test.*             # 前端测试
 npm run build                                      # tsc 类型检查 + vite 构建
+npm audit --omit=dev
+npm run security:audit
+npm run test:security-audit
+git diff --check
 ```
 
 测试要求：
@@ -138,7 +149,7 @@ npm run build                                      # tsc 类型检查 + vite 构
 提 PR 前自查：
 
 - [ ] PR 只做一件事，标题符合 Conventional Commits
-- [ ] 本地 `cargo test` / `node --test` / `npm run build` 全部通过
+- [ ] 已记录实际运行的检查、结果和未验证项
 - [ ] 新增能力同步更新了 [STATUS.md](docs/product/STATUS.md)（不夸大）
 - [ ] 涉及协议 / 安全模型的改动附测试证据
 - [ ] 没有引入未讨论过的新依赖
@@ -155,7 +166,7 @@ npm run build                                      # tsc 类型检查 + vite 构
 
 ## 发布
 
-维护者从 `develop` 向 `main` 发 release PR；合并后：
+仅仓库所有者从 `develop` 向 `main` 发 release PR；审核并合并后：
 
 ```bash
 git tag -a v0.x.0 -m "release: v0.x.0"
@@ -163,6 +174,10 @@ git push origin v0.x.0
 bash scripts/package-desktop.sh        # macOS DMG
 ```
 
-发布时至少记录：安装包与 SHA256、对应 commit、已验证的系统版本、已知限制。当前还不能叫 stable；文件 payload 加密、replay protection、长期设备身份密钥、跨网络 transport 都还没完成。
+发布时至少记录：安装包与 SHA256、对应 commit、已验证的系统版本、已知限制。当前仍为早期 Beta：认证加密、重放窗口与跨网收件已有实现；细粒度远程权限、密钥安全存储、更多实机验证和安装包签名仍待完善。社区构建不得冒充官方安装包。
 
 变更记录写入 [CHANGELOG.md](CHANGELOG.md)。
+
+## 贡献来源与许可
+
+贡献须由你原创或有权提交，并依本仓库 [Apache-2.0](LICENSE)（含第 5 条 Contribution）条款提供；保留第三方版权与许可声明。不得提交公司私有代码、未获授权的素材、密钥或真实个人数据。使用 AI 辅助开发不免除贡献者对代码来源、正确性和安全性的核查责任。对于来源不清、缺少测试或难以解释的补丁，维护者可拒绝合并。无需将版权转让给维护者，本项目当前不额外要求 CLA。

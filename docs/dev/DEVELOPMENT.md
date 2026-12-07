@@ -72,7 +72,7 @@ feat|fix|docs|chore/<topic>   从 develop 切出的短生命周期分支
 topic branch -> develop -> main -> tag / release
 ```
 
-`main` 是发布主线，必须始终保持可构建、可测试、可打包。它只接收从 `develop` 发起的 release PR（squash merge）。
+`main` 是发布主线，必须始终保持可构建、可测试、可打包。发布 PR 从 `develop` 发起并 squash 合并；紧急修复与维护者治理文档允许独立 PR。
 
 `develop` 是集成分支，承接所有日常改动：Rust workspace、协议、存储、网络、服务、安全、bundle、bridge、桌面 UI 和文档。它不是草稿区，不接收没完成的半成品。
 
@@ -81,12 +81,13 @@ topic branch -> develop -> main -> tag / release
 日常流程：
 
 ```bash
-git checkout develop
-git pull --ff-only
-git checkout -b fix/transfer-timeout
+# 在个人 Fork 中配置 upstream（首次）
+git remote add upstream https://github.com/Hisakazu333/NekoDrop.git
+git fetch upstream
+git switch -c fix/transfer-timeout upstream/develop
 # ... 开发、提交 ...
 git push -u origin fix/transfer-timeout
-# 开 PR 到 develop，CI 通过后 squash merge 并删除远端分支
+# 向上游 develop 提交 PR；仅所有者审核合并
 ```
 
 紧急 hotfix 可以从 `main` 开分支，PR 回 `main`，合并后立刻把 `main` 同步回 `develop`。
@@ -103,11 +104,11 @@ docs: add release checklist
 合并规则：
 
 - 日常 PR 合到 `develop`；发布 PR 从 `develop` 合到 `main`
-- 合并前必须通过 CI；默认 squash merge
+- 所有上游 PR 仅由 @Hisakazu333 合并；合并前必须通过 CI，日常 PR 默认 squash merge，禁止自动合并
 - 合并后的 topic branch 要删除
-- `main` 不允许 force push；`develop` 仅允许在 release squash 合并后做同步重置
+- `main` / `develop` 均不得 force push；不覆盖其他贡献者的历史
 - 每周至少检查一次 `develop -> main`，有可发布改动就开 release PR
-- release PR squash 合并后立即把 `develop` 重置到 `main`，避免平行历史导致下一个 release PR 冲突
+- release PR squash 合并后由所有者创建 main → develop 同步 PR，使用 merge commit 保留祖先关系；如冲突，在同步主题分支解决后通过保留历史的合并接入。同步时保留 develop 独有的未发布提交。参见 [治理规则](../../GOVERNANCE.md)。
 
 合并前至少跑：
 
