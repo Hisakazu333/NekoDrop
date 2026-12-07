@@ -1,5 +1,18 @@
 # NekoDrop
 
+**面向人和 AI Agent 的跨设备通信、数据传输与远程操作。**
+
+在 macOS 和 Windows 之间直接传输文件、文件夹、文本和结构化资料包；在可信设备之间访问远程工作区、编辑文件和运行终端命令。局域网自动发现，跨网络可选 iroh / QUIC 直连或中继，不需要云盘中转。
+
+NekoDrop 是 **NekoLink 通用设备通信技术底座的独立桌面实现**，也是 NekoPapa 桌面 AI Agent 与 NekoBuddy 移动端后续跨设备协作的基础。三款产品共用同一套设备身份、传输协议、安全会话和操作契约，而不是分别开发三套互传系统。
+
+[![CI](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Hisakazu333/NekoDrop)](https://github.com/Hisakazu333/NekoDrop/releases)
+[![Platform](https://img.shields.io/badge/platform-macOS%20%7C%20Windows-lightgrey)](#平台支持)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+
+[下载](#下载与安装) · [核心能力](#核心能力) · [全景架构](#全景架构) · [Agent 接入](#agent-与应用接入) · [技术路线](#技术路线) · [开发文档](#开发与文档) · [更新日志](CHANGELOG.md)
+
 > [!WARNING]
 > **安全公告 / Security notice (2026-12-08)**
 >
@@ -11,316 +24,308 @@
 >
 > Download official NekoDrop installers only from [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases) and verify them against the release's `SHA256SUMS.txt`. If you have already run a suspicious installer, stop using it, disconnect from the network, and investigate the device.
 
-[![CI](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml/badge.svg)](https://github.com/Hisakazu333/NekoDrop/actions/workflows/ci.yml)
-[![License](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+## 一套技术，三种产品
 
-NekoDrop 是 NekoLink 的第一个桌面落地项目。
+| 产品 / 技术 | 负责什么 | 接入状态 |
+| --- | --- | --- |
+| **NekoLink** | 通用设备通信协议：身份、配对、加密会话、传输、Bundle 与操作消息 | 协议及核心传输已在 NekoDrop 落地 |
+| **NekoDrop** | 独立桌面传输工具、设备管理、远程工作区与本机应用接入 | 桌面互传已接入；远程工作区实验中 |
+| **NekoPapa** | 桌面 AI Agent：理解任务、规划步骤、调用工具与执行工作 | 规划复用 NekoLink / NekoDrop 技术底座；本仓库尚未完成产品接入 |
+| **NekoBuddy** | 移动端 AI 学习与陪伴：个人设备入口、移动端交互与任务协作 | 规划复用 NekoLink 通用传输技术；本仓库尚未实现移动端互通 |
 
-NekoLink 想解决的问题不是“再做一个传文件按钮”，而是让多台本地设备之间有一套稳定的通信底座：设备身份、可信配对、加密会话、可校验资料包、本机应用接入和 transport 边界。NekoDrop 先用 macOS / Windows 桌面传输把这套底座跑起来。
+NekoDrop 不绑定某个模型、Agent 框架或私有应用数据格式。未来其他应用也可以通过 Adapter / Local Bridge 接入相同的通信技术。模型推理、任务规划、学习与陪伴逻辑由上层产品负责；NekoLink 不承担这些职责。
 
-当前 beta 能直接使用的是桌面传输：两台电脑打开 NekoDrop，选择文件、文件夹或资料包目录，对方确认后开始传输。同一局域网自动发现；不同网络时，接收端可以在设置页打开跨网收件（iroh），把生成的跨网连接码发给对方。自动发现失败时，也可以用连接码或 `IP:端口` 发送。
+## 核心能力
 
-后续的 session、skill、workspace、agent profile、应用配置迁移，应该走 NekoLink 的 bundle 和 local bridge，而不是把协议写死到某一个第三方应用里。具体应用只做适配层；底层协议保持应用无关。
+| 能力 | 当前实现 | 状态 |
+| --- | --- | --- |
+| 文件与文件夹互传 | 多文件、目录清单、拖拽直发、接收确认、SHA-256 校验 | 已接入 |
+| 文本快送 | 文本直接发送、接收端可选自动复制剪贴板 | 已接入 |
+| 附近设备发现 | mDNS / DNS-SD，连接码与 IP:端口兜底 | 已接入 |
+| 跨网络传输 | iroh / QUIC NAT 穿透；可选 n0 公共中继 | 已接入（跨网收件） |
+| 可信设备网络 | 长期设备身份、配对、公钥绑定、可信自动接收 | 已接入 |
+| 可靠传输 | 持久化发送队列、限速、取消、暂停 / 继续、断点续传、重试与历史 | 已接入 |
+| 远程工作区 | 浏览、创建、编辑、重命名、删除文件；目标端 Shell | 实验中，仅按局域网场景设计 |
+| NekoLink Bundle | session / skill / workspace / agent profile / config snapshot 的结构化打包、校验、暂存、导入和撤回 | 部分接入 |
+| Local Bridge | 本机授权、Bundle 发送/导入/撤回、状态查询、事件轮询 | 部分接入 |
+| Headless CLI | 无界面传输计划、收件、发件、文本快送 | 已接入 |
+| Agent 跨设备任务 | 能力发现、授权后的任务调用、进度、结果、取消 | 规划；不等同于现有远程 Shell |
+| NekoPapa / NekoBuddy 互通 | 桌面 Agent 与移动端之间的任务、资料及上下文接续 | 规划 |
 
-## 这个项目不是什么
+完整实现范围、限制与验证状态见 [STATUS.md](docs/product/STATUS.md)。上述状态以当前源码为准，不代表 v0.1.1 安装包已包含所有开发中的功能。
 
-- 不是云盘，也不保存用户文件到中心服务器。
-- 不是只服务某一个插件或第三方应用的私有同步器。
-- 不是自己重写加密算法、NAT 打洞库或远程桌面协议。
-- 不是收到资料包就自动改本机配置的同步工具。
+### 为什么不仅仅是文件传输
 
-NekoDrop 当前先把桌面端可确认、可校验、可恢复的传输做好。NekoLink 在这个基础上继续承接跨设备资料包、本机应用接入、后续 transport 和 Agent 协作。
+- **数据通道**：把文档、日志、代码、构建产物、素材和结构化任务资料送到目标设备。
+- **操作通道**：在可信设备之间操作远端文件系统与终端，未来扩展为具有明确权限的 Agent 工具调用。
+- **上下文通道**：用可校验的 Bundle 迁移 session、skill 和工作区片段，不要求不同应用使用同一数据库。
+- **结果通道**：让调用方看到传输、导入或操作的真实状态，未来统一任务进度、失败恢复与结果返回。
 
-## 当前能用
+## 全景架构
 
-当前 beta 主线是 macOS / Windows 桌面传输：
+NekoLink 负责通用通信语义，具体产品通过适配层接入；现有桌面传输和实验远程工作区作为协议的实际使用方。
 
-- macOS 和 Windows 桌面应用
-- 发送单文件、多文件和文件夹
-- 附近设备自动发现
-- 连接码和 `IP:端口` 兜底
-- 跨网收件（iroh）：设置页可选 `off` / `direct` / `relay`。`direct` 纯打洞直连，零第三方参与；`relay` 走 n0 公共中继，仅转发密文，连接元数据对中继可见
-- 发送队列：设备忙线时自动排队，队列重启不丢，失败自动重排一次
-- 发送暂停 / 继续：暂停后从断点续传，不从头重传
-- 发送限速：设置里可按 KB/s 封顶，0 为不限
-- 文本快送：输入框打字后 ⌘↩（Windows `Ctrl+↩`）直发，接收端自动进剪贴板（可在设置关闭）
-- 拖拽直发：把文件拖到主页设备列表的设备行上松手即发
-- 按设备归档：开启后收到的文件自动放入「接收目录/设备名/」
-- 应用内更新检查：有新版本时在设置页提示（不自动下载）
-- 接收端确认后再写入本地
-- 可信设备配对和设备管理
-- 可信设备自动接收只在已认证加密 session 且长期公钥匹配时生效
-- 传输进度、速度、预计剩余时间和当前文件
-- 大目录 offer 支持
-- SHA-256 完整性校验
-- 发送和接收取消
-- 失败历史、重试和继续发送
-- 断点续传：接收端基于 `.nekodrop-part` 只补传剩余字节
-- 手动资料包创建、发送和收到后暂存查看
-- sidecar CLI：`plan` / `receive` / `receive-iroh` / `send` / `text`，无 UI 环境也能收发
-- macOS DMG（Apple Silicon / Intel）和 Windows NSIS 安装包发布流水线
+```mermaid
+flowchart TD
+    ND["NekoDrop · 桌面互传 / 远程工作区"]
+    NP["NekoPapa · 桌面 AI Agent（规划接入）"]
+    NB["NekoBuddy · 移动端（规划接入）"]
+    APP["其他应用 / 自动化脚本"]
+    UI["Tauri 2 / React 19"]
+    BR["Local Bridge / Adapter（部分接入）"]
+    SDK["移动端与 Agent 接入层（规划）"]
+    ND --> UI
+    NP -.-> BR
+    NB -.-> SDK
+    APP --> BR
+    subgraph NL["NekoLink 通用通信底座"]
+        ID["设备身份 / 可信配对"]
+        SES["认证加密会话 / 消息信封 / 能力声明"]
+        DATA["文件与文本 / Bundle"]
+        OPS["远程工作区（实验） / 通用任务操作（规划）"]
+        TRANS["Transport 抽象"]
+        ID --> SES
+        SES --> DATA
+        SES --> OPS
+        DATA --> TRANS
+        OPS --> TRANS
+    end
+    UI --> ID
+    BR --> ID
+    SDK -.-> ID
+    TRANS --> TCP["mDNS + TCP · 局域网"]
+    TRANS --> IROH["iroh / QUIC · 跨网收发"]
+    IROH --> DIRECT["NAT 穿透直连"]
+    IROH --> RELAY["可选 n0 公共中继"]
+```
 
-完整状态看 [docs/STATUS.md](docs/product/STATUS.md)。README 只写能从当前代码和文档里验证的能力。
+实线表示已存在的模块或连接路径，虚线表示计划接入。远程工作区当前仅使用 TCP；图中共享 Transport 表示目标架构，不意味着现有远程操作已经支持 iroh。
 
-## NekoLink 走到哪一步
+### 技术栈与模块边界
 
-仓库里的 NekoLink 代码已经不只是占位，但也还没有到“跨平台 Agent 网络”的阶段。
+| 层 | 当前技术 / 实现 | 职责 |
+| --- | --- | --- |
+| 桌面交互 | Tauri 2、React 19、TypeScript、Vite、Tailwind CSS | 设备、发送任务、收件箱、历史、远程工作区 |
+| 本机接入 | Local Bridge、Adapter、Rust sidecar | 应用调用、授权、动作状态、无界面收发 |
+| 协议 | `nekolink-protocol` | Envelope、Capability、身份、会话、Bundle 和 Bridge 契约 |
+| 领域 | `nekodrop-core` | 设备、配对、传输及配置模型 |
+| 网络 | `nekodrop-network` | mDNS / DNS-SD、TCP、iroh、控制帧与文件帧 |
+| 编排 | `nekodrop-service` | 传输计划、发送/接收流程、限速、文本暂存 |
+| 存储 | `nekodrop-storage` | 文件写入、校验、断点、历史、Bundle 暂存与导入 |
+| 远程执行 | Tauri Rust 宿主的 `remote_access` | 实验性远端文件系统与 Shell 操作 |
 
-| 模块 | 当前状态 |
+设计原则：应用无关的消息格式、可替换的 Transport、显式能力与权限、可观察的状态、接收方自主控制。详见 [架构](docs/dev/ARCHITECTURE.md) 和 [模块边界](docs/dev/MODULES.md)。
+
+### 网络与传输模式
+
+| 模式 | 使用范围 | 说明 |
+| --- | --- | --- |
+| 局域网 TCP | 默认 | mDNS 发现；也可使用连接码或 IP:端口 |
+| iroh `direct` | 不同网络的文件收发 | QUIC NAT 打洞，不启用公共中继；严格 NAT 下可能失败 |
+| iroh `relay` | 直连受限的文件收发 | 可经 n0 公共中继转发密文；连接元数据对中继可见 |
+| iroh `off` | 默认设置 | 不启动跨网收件，不影响局域网传输 |
+| 自建中继 / 移动端 Transport | 规划 | 尚未接入，不作为当前可用功能 |
+
+传输层负责建立连接；应用层统一处理身份、会话、文件和 Bundle。不是把每种网络环境都重新写成一套应用协议。
+
+### 身份与加密
+
+- 稳定设备 ID、Ed25519 长期公钥及指纹；配对时建立可信设备关系。
+- X25519 密钥协商、HKDF-SHA256 派生会话密钥、签名身份绑定及 AEAD 加密控制消息和文件帧。
+- 可信会话校验已保存的长期公钥；控制消息读取路径有重放窗口，文件帧绑定传输 ID、路径和偏移。
+- SHA-256 校验文件完整性；部分文件通过 `.nekodrop-part` 按偏移补传。
+- 历史中区分已认证加密、普通加密与兼容明文。旧明文路径仅用于普通文件手动接收，不授予可信身份或敏感 Bundle 导入权限。
+
+详见 [协议](docs/dev/PROTOCOL.md) 与 [安全模型](docs/dev/SECURITY.md)。
+
+## Agent 与应用接入
+
+### 通用资料包
+
+| Bundle 类型 | 传输内容 | 应用侧职责 |
+| --- | --- | --- |
+| `session` | 会话摘要与接续所需资料 | 确认格式并导入会话 |
+| `skill` | 技能描述、源码、资源 | 审核与安装，不自动执行 |
+| `workspace` | 用户明确选择的工作区片段 | 映射路径、处理冲突 |
+| `agent_profile` | 角色配置、能力声明、非敏感偏好 | 解释并合并应用配置 |
+| `config_snapshot` | 非敏感配置快照 | 版本迁移及恢复 |
+
+```text
+bundle.json       类型、版本、来源、文件清单
+files/            实际载荷
+checksums.json    完整性校验
+permissions.json  权限及导入声明
+```
+
+现有流程支持暂存、检查、导入计划、拒绝覆盖 / 重命名 / 跳过冲突、导入凭据与本机导入区保守撤回。敏感 Bundle 只有通过已认证加密会话才允许进入导入流程；上层应用负责自身的数据迁移和事务回滚。默认不应打包 token、私钥、账号凭据或整个隐私目录。
+
+[Bundle 规范](docs/dev/BUNDLE_SPEC.md) · [五类样例](docs/bundle-samples/)
+
+### Local Bridge / Adapter
+
+本机应用可以通过仅绑定 loopback 的 `POST /bridge/request` 接入 NekoDrop，而非直接暴露公网控制 API。
+
+| 接口 | 当前用途 |
 | --- | --- |
-| 桌面传输 | 已接入，当前主要可用能力 |
-| encrypted `session.control` | 已接入控制消息，`file.offer` / `file.accept` / `file.decline` 已走加密 session |
-| replay-aware control reader | 已接入 offer / decision 控制消息读取路径 |
-| 文件 payload 加密 | encrypted session 路径已接入加密 file frames；旧 plain 路径仍保留兼容 |
-| 可信设备 key pinning | 已接入；如果对方在可信设备里，authenticated session 必须匹配保存的长期 public key |
-| 传输安全状态 | 收件结果和历史会显示已认证加密、已加密或兼容明文；旧历史没有该字段时不猜测 |
-| bundle manifest | 已有协议模型、校验、checksums、permissions、staging 和导入计划 |
-| 手动资料包 | 已有创建、发送入口、收到后的暂存查看、冲突提示、删除、过期清理和手动导入到本机导入区；legacy plain 只按普通文件保存，不进入导入 staging |
-| 自动导出 session / skill / workspace | 未接入 |
-| 本机接入 local bridge | 已有协议模型、localhost runtime、权限 scope、只读 handler、设置页自测、授权码确认、限时授权持久化、授权列表、撤销、待执行动作和最近结果状态 |
-| local bridge 真实发送 / 导入执行 | 部分接入；bundle.send 可进入桌面发送主线，bundle.import 可导入本机导入区；动作状态可通过 `events.poll` 和 `actions.results` 观察 |
-| 远程工作区 | 实验中：已配对设备可在局域网内浏览、编辑和管理目标端用户目录，并启动目标系统默认 shell；shell 命令以目标端用户权限运行 |
-| iroh transport | 已接入：基于 iroh 1.3.0（QUIC + NAT 穿透 + n0 中继），桌面收件可选直连打洞或 n0 公共中继两种模式，iroh 双向流桥接为同步 TcpStream，复用既有加密 session / file frame 栈；TCP 仍是局域网默认主线 |
-| 手机端和 Agent 指令通道 | 未接入 |
+| `devices.list` | 查询设备 |
+| `bundle.detail` | 查询资料包与导入状态 |
+| `bundle.send` | 请求发送 Bundle |
+| `bundle.import` | 请求导入 NekoDrop 本机导入区 |
+| `bundle.rollback` | 请求撤回本机导入区的导入 |
+| `transfer.status` | 查询传输状态 |
+| `events.poll` | 短等待事件轮询 |
+| `actions.results` | 查询指定动作的状态及结果 |
 
-远程工作区当前是局域网实验能力，不支持 PTY、vim/top 等全屏交互程序或 iroh 跨网远程控制。目标端 shell 使用当前用户权限，配对可信设备即获得该终端访问权；文件面板默认打开用户主目录，也可切换到目标端其他目录。桌面传输和可选的 iroh 跨网收件已经可用，但还不能说已经支持手机互通、远程 Agent 调用或自建中继网络。中继模式下连接元数据对中继可见；CLI 的 iroh 接收不处理配对，只建议在受控环境使用。
+调用方需要经用户确认取得相应的限时授权；权限可撤销。请求支持动作幂等键、队列状态及结果查询。当前通用 Adapter 示例已覆盖导出、授权、发送、观察、导入及撤回；真实 NekoPapa / NekoBuddy Adapter 仍待接入。
 
-## 适合的场景
+[Adapter 规范](docs/dev/ADAPTER_SPEC.md) · [可运行的通用示例](docs/examples/generic-adapter/)
 
-- Mac 和 Windows 之间传安装包、素材、日志、压缩包或项目目录
-- 同一 Wi-Fi 或同一路由器下传大文件
-- 不想用 U 盘、网盘、聊天软件中转
-- 想在本地设备之间保留可确认、可校验、可恢复的传输记录
-- 想为后续 session、workspace、skill、agent profile 迁移准备统一的资料包和接入层
+### 远程工作区（实验性）
 
-## 不适合的场景
+已配对设备可通过认证加密的 `AgentCommand` / `AgentResult` 控制消息浏览和操作另一台电脑的文件，或启动目标系统默认 Shell。
 
-- 云盘同步
-- 远程桌面
-- 游戏联机隧道
-- 手机端互传
-- 自动同步全部配置、token、密钥或隐私目录
+> [!IMPORTANT]
+> 当前配对即授予远程工作区访问权。Shell 以目标端当前用户权限运行，没有逐命令批准，也不受文件面板根目录约束。文件面板可切换到其他绝对目录，文本编辑上限为 256 KiB。监听端口为 TCP 45822；请只配对完全可信的设备，不要向公网暴露该端口。
+>
+> 当前使用 stdin/stdout 管道而非 PTY，不支持 vim、top 等全屏终端程序，也未接入 iroh 跨网远程控制。细粒度操作权限、任务隔离和完整操作审计是正式 Agent 接入前需要完成的工作。
 
-这些方向会影响 NekoLink 的接口设计，但还不是当前 beta 功能。
+### 未来的跨设备 Agent 场景
 
-## 下载
+下列为规划中的端到端应用，不是当前已经上线的功能。
 
-发布包放在 [GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases)。当前版本 v0.1.1 提供三个安装包（macOS 两种架构 + Windows）：
-
-| 文件 | 适用 |
+| 场景 | 目标流程 |
 | --- | --- |
-| `NekoDrop_0.1.1_aarch64.dmg` | MacBook（Apple Silicon） |
+| 手机继续电脑上的任务 | NekoBuddy 取得明确授权的任务摘要或资料 → NekoPapa 接续任务 → 返回进度及结果 |
+| 桌面 Agent 调用另一台电脑 | NekoPapa 选择可信节点与所需能力 → 用户授权 → 目标设备执行受控操作 → 返回结果 |
+| 工作区迁移 | 选择项目片段 → 导出 Bundle → NekoLink 传输 → 目标应用预览与导入 |
+| 人工与 Agent 协作 | 用户在 NekoDrop 确认文件与操作 → Agent 观察动作结果 → 根据真实反馈继续任务 |
+
+```mermaid
+sequenceDiagram
+    participant A as NekoBuddy / NekoPapa
+    participant B as 接入层
+    participant L as NekoLink
+    participant D as 可信目标设备
+    A->>B: 提交任务 / 资料请求
+    B->>B: 能力检查与授权（规划）
+    B->>L: 操作消息或 Bundle
+    L->>D: 认证会话与传输
+    D->>D: 受控执行（规划）
+    D-->>L: 进度 / 结果 / 错误（规划）
+    L-->>B: 返回状态
+    B-->>A: 展示结果或继续任务
+```
+
+现有资料传输、Bundle 和远程工作区是这个闭环的基础，尚不具备完整的跨产品任务调度能力。
+
+## 平台支持
+
+| 平台 | 产品入口 | 当前状态 |
+| --- | --- | --- |
+| macOS Apple Silicon / Intel | NekoDrop 桌面端 | 已提供 DMG |
+| Windows 10 / 11 x64 | NekoDrop 桌面端 | 已提供 NSIS 安装包 |
+| Linux / 无 UI 环境 | Rust sidecar CLI | 可从源码构建；无正式 Linux 桌面安装包 |
+| Android / iOS / HarmonyOS 等移动平台 | NekoBuddy（规划） | 具体平台接入范围以实际实现为准 |
+| NAS / 其他 Agent 节点 | 通用协议与适配层（规划） | 未完成产品接入 |
+
+NekoDrop 不是 AirDrop、Quick Share 或 LocalSend 的原生互操作实现，当前互传要求对端运行兼容 NekoLink 的客户端或 CLI。
+
+## 下载与安装
+
+**唯一官方安装包渠道：[GitHub Releases](https://github.com/Hisakazu333/NekoDrop/releases)。** 当前已发布版本 [v0.1.1](https://github.com/Hisakazu333/NekoDrop/releases/tag/v0.1.1)：
+
+| 文件 | 适用设备 |
+| --- | --- |
+| `NekoDrop_0.1.1_aarch64.dmg` | Apple Silicon Mac |
 | `NekoDrop_0.1.1_x64.dmg` | Intel Mac |
-| `NekoDrop_0.1.1_x64-setup.exe` | Windows 10 / 11（x64） |
+| `NekoDrop_0.1.1_x64-setup.exe` | Windows x64 |
 
-安装包目前未签名。安装前请确认文件来自本仓库的 GitHub Releases，并核对 SHA-256；如来源或校验值不符，或系统报告恶意软件，请勿运行，不要绕过安全警告。自动更新未启用，应用内只做新版本提示。
+目前官方安装包未签名，应用内仅提示更新，不自动下载或安装。下载安装前核对 Release 内的 `SHA256SUMS.txt`；如来源或校验不符、系统报告恶意软件，请勿运行。
 
-下载后建议核对 SHA256（Release 附带 `SHA256SUMS.txt`）：
+macOS：
 
 ```bash
 shasum -a 256 NekoDrop_0.1.1_aarch64.dmg
 ```
 
-Windows 用 PowerShell：
+Windows：
 
 ```powershell
 Get-FileHash .\NekoDrop_0.1.1_x64-setup.exe -Algorithm SHA256
 ```
 
-## 使用
+### 快速开始
 
-1. 在两台电脑上打开 NekoDrop
-2. 同一局域网会自动发现附近设备；不同网络时，接收端在设置页打开跨网收件（iroh）并复制跨网连接码
-3. 在发送页选择文件或文件夹
-4. 选择附近设备，或粘贴接收端连接码（含跨网连接码）
-5. 接收端确认
-6. 等待传输完成和校验通过
+1. 两台电脑打开 NekoDrop，确认接收目录和网络访问权限。
+2. 在设备列表发现对方并配对；或使用接收端连接码、IP:端口。
+3. 选择文件、文件夹或文本，拖到目标设备或点击发送。
+4. 接收方确认，等待传输及完整性校验结束。可信自动接收仅在认证会话、公钥匹配时生效。
+5. 不同网络时，在接收端设置中选择跨网收件模式并分享 iroh 连接码。
 
-附近设备没有出现时，让接收端复制连接码，发送端粘贴后发送。
+设备发现失败时，检查 Windows 专用网络、macOS 本地网络权限、VPN/虚拟网卡、路由器设备隔离和 mDNS；随后尝试连接码。
 
-## 常见问题
+### 性能与实测
 
-### 附近设备不出现
+支持大目录、断点续传、流式解密和传输限速。不同设备、磁盘、网络环境下的吞吐不同；本仓库尚无足够完整、可复现的跨平台实机测速记录供 README 给出统一峰值速度。欢迎按 [实机测试矩阵](docs/testing/LARGE_FILE_TRANSFER_MATRIX.md) 提交测试记录，注明版本、平台、文件规模、网络、吞吐与校验结果。
 
-先检查这些地方：
+## 技术路线
 
-- 两台设备是否在同一个局域网
-- Windows 网络是否设为专用网络
-- macOS 是否允许本地网络访问
-- VPN、代理、虚拟网卡是否改变了局域网地址
-- 访客网络、校园网或公司网络是否隔离了设备
-- 路由器是否屏蔽 mDNS / DNS-SD
+| 阶段 | 目标 | 当前进度 / 下一步 |
+| --- | --- | --- |
+| 1. 可信设备通信 | 身份、配对、会话、发现、可靠传输 | 主线已接入；收窄明文兼容、完善密钥存储与网络实测 |
+| 2. 通用数据交换 | 文件、文本、Bundle、导入与回滚 | 基础已接入；完善版本兼容、真实应用 Adapter |
+| 3. Agent 操作层 | 远程文件、命令、工具、权限、结果 | 远程工作区实验中；下一步隔离文件/终端权限、操作级批准和审计、超时/取消 |
+| 4. NekoPapa 桌面接入 | Agent 使用通用传输与可信操作接口 | 规划；先实现一个真实可验收的跨设备任务闭环 |
+| 5. NekoBuddy 移动接入 | 移动端发现、配对、资料交换、任务接续 | 规划；遵守各移动平台的应用沙箱与系统授权 |
+| 6. 跨设备协作 | 能力发现、任务分发、状态恢复、统一 SDK / MCP 接入 | 规划；不以任意远程命令替代受控的 Agent 操作协议 |
 
-短期处理方式：用连接码，或者输入 `IP:端口`。
+发布安全与以上阶段并行推进：GitHub Artifact Attestations、Windows Authenticode 签名、macOS Developer ID 签名及公证、签名更新、官方产品网站和统一下载入口。目前尚未交付这些发布安全改进；具体见 [安全事件 #270](https://github.com/Hisakazu333/NekoDrop/issues/270)。
 
-### Windows 路径出现乱码
+[详细路线图](docs/product/ROADMAP.md)
 
-NekoDrop 已经把 Windows 文件选择脚本改成 UTF-8 输出。遇到乱码路径时，不要继续发送那条路径，重新从文件选择器选择文件。
-
-如果问题重复出现，优先检查系统区域设置、终端编码和第三方脚本是否改写了路径字符串。
-
-### 大文件能不能传
-
-可以传大文件和文件夹。当前已有扫描状态、进度、速度、历史记录、取消、暂停 / 继续断点续传和发送限速。
-
-后续还会继续打磨失败恢复，例如更清楚的重试、继续发送和备用码路径。
-
-### 现在能不能跨网络
-
-可以，但有边界。接收端在设置页打开「跨网收件」后会生成一张 iroh 连接码，不同网络的设备凭这张码也能发进来：
-
-- `direct`：QUIC 打洞直连，零第三方参与；部分严格 NAT 下打洞可能失败
-- `relay`：经 n0 公共中继转发，只转发密文，但连接元数据（谁在连谁）对中继可见
-- 默认 `off`；同局域网自动发现和发送仍然走 mDNS + TCP 主线
-
-跨网入口是可选的第二 transport，不替换局域网主线。transport 可以换，上层的身份、session、bundle 和 local bridge 语义不跟着变。
-
-## 桌面工作区
-
-- 左侧工具栏进入传输、设备、历史、远程工作区、设置和收件箱。已配对且在线的设备可从工具栏直接选择或拖放发送。
-- 传输页把文件、文本与发送目标放在一起。选附近设备或粘贴对方的收件码，确认目标后发送。底部队列提供暂停、继续和重试。
-- 右侧接收端始终显示监听状态、收件码、来件确认、接收进度和结果。收件设置仍支持跨网直连和中继。中继经 n0 公共中继，只转发密文，连接元数据对中继可见。
-
-## 本地开发
-
-准备依赖：
+## 开发与文档
 
 ```bash
-npm install
-```
-
-构建前端：
-
-```bash
+npm ci
 npm run build
-```
-
-运行 Rust 测试：
-
-```bash
 cargo test --workspace
-```
-
-启动桌面开发模式：
-
-```bash
 npm --workspace apps/desktop run tauri:dev
 ```
 
-不要只打开 Vite 浏览器页验证桌面功能。文件选择、接收服务、系统权限、托盘、安装包和本地网络行为都要在 Tauri 桌面运行时里测。
-
-## 打包
-
-macOS DMG：
+无界面 CLI：
 
 ```bash
-./scripts/package-desktop.sh --dmg
+cargo run -p nekodrop-sidecar -- --help
 ```
 
-Windows 安装包：
+CLI 提供 `plan`、`receive`、`receive-iroh`、`send`、`text`。CLI 的 iroh 接收不处理配对，仅建议在受控环境使用。桌面功能应在 Tauri 宿主及真实设备上验收，不能仅用 Vite 浏览器预览代替。
 
-```powershell
-npm run package:windows -- -Bundles nsis
-```
+| 文档 | 内容 |
+| --- | --- |
+| [产品定义](docs/product/PRODUCT.md) | 产品职责、目标用户、现有与未来边界 |
+| [当前状态](docs/product/STATUS.md) | 实现事实及限制 |
+| [路线图](docs/product/ROADMAP.md) | 分阶段技术目标 |
+| [架构](docs/dev/ARCHITECTURE.md) · [模块](docs/dev/MODULES.md) | 分层、Rust crate 与调用关系 |
+| [协议](docs/dev/PROTOCOL.md) · [安全](docs/dev/SECURITY.md) | 消息、会话、身份、信任和安全边界 |
+| [Bundle](docs/dev/BUNDLE_SPEC.md) · [Adapter](docs/dev/ADAPTER_SPEC.md) | 应用数据交换与接入契约 |
+| [开发指南](docs/dev/DEVELOPMENT.md) | 环境、构建、打包及测试 |
+| [测试矩阵](docs/testing/LARGE_FILE_TRANSFER_MATRIX.md) | 实机互传与发布验收 |
+| [更新日志](CHANGELOG.md) · [文档索引](docs/README.md) | 版本变更与完整文档 |
 
-输出目录：
+macOS 打包：`./scripts/package-desktop.sh --dmg`；Windows 打包：`npm run package:windows -- -Bundles nsis`。
 
-```text
-release/desktop/<timestamp>/
-```
+## 安全、隐私与贡献
 
-发布前记录这些信息：
+NekoDrop 不要求云盘账号，不在中心服务器保存用户传输文件；启用公共中继时须接受连接元数据可见这一边界。设备身份私钥的 OS Keychain / Credential Manager 存储、密钥轮换仍待完善。
 
-- 安装包路径
-- SHA256
-- 操作系统版本
-- 分支和 commit
-- 实机传输结果
+发现缺陷请提交 [Issues](https://github.com/Hisakazu333/NekoDrop/issues)，提供版本、操作系统、复现步骤和脱敏日志；不要上传私钥、令牌或未经脱敏的个人数据。涉及未公开安全漏洞时，优先联系维护者，避免公开可直接利用的细节。
 
-## 仓库结构
-
-```text
-apps/
-  desktop/              Tauri 桌面端和 React UI
-  sidecar/              无 UI 的 CLI 收发端（含 iroh 跨网接收）
-
-crates/
-  nekolink-protocol/    NekoLink 协议类型、session、bundle、local bridge 模型
-  nekodrop-core/        设备、manifest、pairing、transfer 领域模型
-  nekodrop-network/     mDNS、连接码、TCP、transport 抽象
-  nekodrop-service/     发送和接收流程
-  nekodrop-storage/     文件写入、checksum、partial/resume、bundle staging
-
-docs/
-  product/              产品定义、当前状态、路线图
-  dev/                  开发指南、架构、协议、安全、规范
-  testing/              发布前手工测试矩阵与记录模板
-  examples/             local bridge 通用样例
-  bundle-samples/       session / skill / workspace 样例数据
-  archive/              历史规划与设计稿
-
-scripts/                打包和审计脚本
-```
-
-仓库根目录遵循常见开源布局：[README](README.md)、[CHANGELOG](CHANGELOG.md)、[CONTRIBUTING](CONTRIBUTING.md)、[CODE_OF_CONDUCT](CODE_OF_CONDUCT.md)、[LICENSE](LICENSE)、[THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES.md)。
-
-Adapter 边界写在 [adapter 规范](docs/dev/ADAPTER_SPEC.md)。
-
-## 后续路线
-
-短期优先级：
-
-1. 上层 adapter 真实样例：用通用接口跑 session、skill、workspace 的导出、发送、暂存、导入和回滚
-2. bundle 冲突策略：同名资料先拒绝覆盖，后面补重命名、跳过和上层合并
-3. local bridge 事件流：现在已有 `events.poll` 短等待和动作生命周期事件，后面再补真正事件订阅
-
-中长期方向：
-
-- 跨网 transport 深化：自建 relay 服务器、更多 NAT 场景覆盖（iroh 已作为第二 transport 接入，当前使用 n0 公共中继）
-- Android、iOS、OpenHarmony 和 Linux 客户端
-- 跨设备 Agent 节点协作
-- 应用状态和工作区在多设备之间迁移
-- 游戏联机、陪玩或远程协作这类上层能力
-
-这些能力会基于 NekoLink 做，不会写死到某一个第三方应用里。
-
-## 贡献
-
-先读 [CONTRIBUTING.md](CONTRIBUTING.md)。
-
-适合先做的小 PR：
-
-- 修文档过期状态
-- 补协议、storage、路径安全测试
-- 改平台错误提示
-- 修打包脚本
-- 给已有 bug 写复现测试
-
-大功能先开 issue 或草案。特别是 bundle 导入策略、上层 adapter、local bridge 事件流、跨网 transport 深化、手机端和 Agent 指令通道。
-
-合并前常用检查：
-
-```bash
-cargo fmt --all -- --check
-cargo test --workspace
-npm run build
-npm audit --omit=dev
-npm run security:audit
-git diff --check
-```
-
-## 文档
-
-文档索引见 [docs/README.md](docs/README.md)。常用入口：
-
-- [当前状态](docs/product/STATUS.md) · [路线图](docs/product/ROADMAP.md)
-- [开发指南](docs/dev/DEVELOPMENT.md) · [架构](docs/dev/ARCHITECTURE.md) · [模块边界](docs/dev/MODULES.md)
-- [协议](docs/dev/PROTOCOL.md) · [安全模型](docs/dev/SECURITY.md) · [Bundle 规格](docs/dev/BUNDLE_SPEC.md)
-- [测试矩阵](docs/testing/LARGE_FILE_TRANSFER_MATRIX.md)
-- 历史规划与设计稿在 [docs/archive/](docs/archive/)，仅作参考。
+贡献前阅读 [CONTRIBUTING.md](CONTRIBUTING.md) 与 [AGENTS.md](AGENTS.md)。日常开发使用 `develop`，通过 PR 合并到受保护的 `main`。欢迎贡献协议测试、网络兼容性验证、Adapter 样例、移动端接入和安全改进。
 
 ## 许可
 
-Apache License 2.0。见 [LICENSE](LICENSE)。
+[Apache License 2.0](LICENSE)。第三方组件保留各自授权，见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
-第三方依赖和声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+NekoDrop 为独立项目，与同名项目或未经授权的下载网站无隶属或官方认可关系。NekoPapa、NekoBuddy 等上层产品的授权与发布政策各自独立，不因共享 NekoLink 通信技术而自动适用本仓库的许可证。
+
+[![Star History Chart](https://api.star-history.com/svg?repos=Hisakazu333/NekoDrop&type=Date)](https://star-history.com/#Hisakazu333/NekoDrop&Date)

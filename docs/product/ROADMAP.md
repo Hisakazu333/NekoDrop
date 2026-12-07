@@ -2,6 +2,23 @@
 
 这份路线图只写接下来怎么走。真实完成状态以 [STATUS.md](STATUS.md) 为准。
 
+## 统一产品技术路线（2026-12-08）
+
+NekoLink 是共享的应用层通信技术；NekoDrop 是独立的桌面传输和远程工作区实现，NekoPapa 是桌面 AI Agent 上层产品，NekoBuddy 是移动端入口。NekoPapa 与 NekoBuddy 后续复用同一设备身份、配对、Transport、Bundle 及操作协议，不另造互传栈。当前真实产品接入尚未完成。
+
+| 阶段 | 当前基础 | 交付目标 |
+| --- | --- | --- |
+| 可信通信 | TCP / iroh、Ed25519 身份、认证加密、可恢复传输 | 收窄明文兼容，系统安全存储与密钥轮换，真实网络验收 |
+| 数据交换 | Bundle、staging、导入凭据、Local Bridge | 真实应用 Adapter、版本与冲突处理、导入事务与撤回 |
+| Agent 操作 | 实验远程工作区、AgentCommand / AgentResult | 独立操作授权、最小权限、批准、隔离、审计、超时/取消及可信结果；不能把配对等同于正式 Agent 执行授权 |
+| NekoPapa | 共享桌面技术基础 | 完成首个端到端 Agent 跨设备任务：请求、授权、执行、结果、失败恢复 |
+| NekoBuddy | 通用协议与资料包规范 | 移动端发现、配对与传输；通过系统授权接续桌面任务，遵守平台沙箱 |
+| 协作网络 | 现有 transport 抽象和动作状态 | 节点能力协商、任务生命周期、SDK / MCP 接入、自建中继与移动网络适配 |
+
+并行建设可信发布：构建来源证明、Windows 代码签名、macOS 签名及公证、签名更新和官方产品下载入口。当前尚未完成。已发布安装包与当前源码能力以 Release 和 [STATUS.md](STATUS.md) 分别为准。
+
+下文保留既有技术里程碑及实现细节；涉及未接入的 Agent command，指通用上层 Agent 任务协议，不否定已有实验远程工作区控制帧。
+
 ## 当前阶段
 
 NekoDrop 已经有一个可用的 macOS / Windows 桌面互传主线：
@@ -183,7 +200,7 @@ iroh 已作为第二 transport 接入 `nekodrop-network` 的 transport 抽象（
 完成标准：
 
 - 同一套 NekoLink session 和 bundle 能跑在 TCP 或 iroh 上。
-- 上层 NekoDrop / OpenNeko 不依赖具体 transport 细节。
+- 上层 NekoDrop / NekoPapa / NekoBuddy 不依赖具体 transport 细节。
 - iroh 失败时能回退到明确错误或 TCP / 连接码路径。
 
 ## 暂不进入范围

@@ -1,39 +1,41 @@
 # NekoDrop Product Definition
 
-## One Sentence
+## 产品定位
 
-NekoDrop lets macOS and Windows computers send files to each other directly on the same local network with minimal setup.
+NekoDrop 是面向人和 AI Agent 的跨设备通信、数据传输与远程操作桌面产品。它是 NekoLink 通用通信技术底座的独立实现，同时为 NekoPapa（桌面 AI Agent）和 NekoBuddy（移动端 AI 学习与陪伴）后续的设备协作提供基础。
 
-## Product Positioning
+| 组件 | 职责 |
+| --- | --- |
+| NekoLink | 应用无关的设备身份、可信配对、认证会话、传输、Bundle 和操作契约 |
+| NekoDrop | 桌面文件传输、设备管理、远程工作区与本机接入 |
+| NekoPapa | Agent 任务理解、规划、工具使用与桌面执行；规划接入通用通信底座 |
+| NekoBuddy | 移动端学习与陪伴、个人设备入口；规划接入通用通信底座 |
 
-NekoDrop should behave like a desktop-native local transfer utility, not a cloud product.
+共享协议与接入方式，不共享上层产品的业务数据库或默认授权。真实跨产品接入尚未完成，详见 [当前状态](STATUS.md)。
 
-The user should understand the product in one glance:
+## 目标用户与任务
 
-```text
-Nearby computers appear here.
-Drop files onto a device.
-Confirm once.
-The file arrives.
-```
+- 同时使用 Mac 和 Windows 的个人、学生和开发者：传输文件、文件夹、文本、素材和构建产物。
+- 多设备用户：在确认可信设备后访问远程工作区、管理文件与恢复传输。
+- Agent 与应用开发者：通过 Bundle 和 Local Bridge 接入设备、资料和动作状态。
+- 后续 NekoPapa / NekoBuddy 用户：经授权迁移上下文、协作任务、接收执行结果。
 
-## Primary Users
+## 产品原则
 
-- people who use both a Mac and a Windows PC
-- students moving documents, screenshots, media, archives, or project folders
-- developers transferring builds, installers, logs, datasets, or design files
-- users who do not want to use messaging apps, USB drives, or cloud storage for local transfers
+- Local first：局域网不要求云盘账号，跨网收件可选。
+- Explicit trust：认证身份与能力授权分离；当前远程工作区仍以配对作为授权边界，细粒度权限是后续目标。
+- Application neutral：协议不绑定特定 Agent、模型或应用数据库。
+- Recoverable：传输可重试、续传；导入有计划、冲突策略和凭据。
+- Observable：状态、校验结果、失败原因可见；不可用能力明确返回限制。
+- User control：敏感资料必须显式授权，默认不交换凭据和私钥。
 
-## Core Jobs
+## 当前范围与未来边界
 
-1. Send files from Mac to Windows.
-2. Send files from Windows to Mac.
-3. Send folders without compressing manually.
-4. Pair trusted devices once.
-5. See transfer speed, progress, and completion state.
-6. Recover from interrupted large transfers.
+现有桌面传输仍是独立可用的产品主线；远程工作区属于实验功能，Bundle / Bridge 已有部分实现。NekoPapa 桌面与 NekoBuddy 移动接入、通用 Agent 任务协议、SDK / MCP 属于规划。
 
-## MVP Experience
+不做云盘式中心文件存储，不把本仓库变成模型推理服务或通用聊天产品，也不默认允许静默远程执行、同步全部应用配置或凭据。
+
+## 桌面 MVP 体验（既有主线）
 
 ### First Launch
 
@@ -117,24 +119,3 @@ Content:
 - receive confirmation behavior
 - discovery toggle
 - trusted device defaults
-
-## Product Principles
-
-- Local first: do not require accounts for LAN transfer.
-- Explicit trust: first-time pairing must be visible.
-- Quiet by default: no noisy dashboards or social features.
-- Fast path: drag to device should be the primary workflow.
-- Recoverable: large transfers should survive common network interruptions.
-- Transparent: show where files go and whether verification passed.
-
-## Non Goals
-
-The MVP should not become:
-
-- a cloud drive
-- a chat app
-- a remote desktop app
-- a full sync engine
-- a file manager replacement
-- a collaboration workspace
-
