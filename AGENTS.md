@@ -57,7 +57,6 @@ PY
 
 | 文件 | 当前行数 | 拆分方向 |
 | --- | --- | --- |
-| `apps/desktop/src-tauri/src/commands/tests.rs` | 6205 | 按被测域拆为多个测试文件（send / receive / pairing / local_bridge / device） |
 | `crates/nekolink-protocol/src/lib.rs` | 5219 | session traffic 已拆出；继续按 control frame / identity / pairing / cipher 拆 |
 | `crates/nekodrop-service/src/lib.rs` | 3262 | 按发送编排 / 接收编排 / 限速 / 文本暂存 / 决策等待拆分 |
 | `crates/nekodrop-network/src/tcp_file.rs` | 3111 | 按帧读写、加密会话收发、resume 计划分文件 |
@@ -65,6 +64,8 @@ PY
 | `docs/examples/generic-adapter/generic-adapter.mjs` | 2268 | 示例按能力分节拆文件 |
 | `crates/nekodrop-storage/src/bundle.rs` | 2157 | 按暂存 / 导入 / 回滚 / 清理拆分 |
 | `apps/desktop/src-tauri/src/commands/local_bridge/queue.rs` | 1550 | 按请求队列 / 授权 / 事件拆分 |
+
+已完成：`apps/desktop/src-tauri/src/commands/tests.rs`（原 6205 行）于 2026-12-09 按被测域拆为 `commands/tests/` 下 18 个测试模块与共享夹具 `fixtures.rs`，均在 500 行档内（#283）。
 
 ## Git 与发布流程
 
