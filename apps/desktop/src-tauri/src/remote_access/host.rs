@@ -1,7 +1,7 @@
-use std::net::{TcpListener, TcpStream};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
-use std::thread;
+use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
 use nekolink_protocol::{DeviceIdentity, MessageKind, SignedSessionIdentityBinding};
@@ -11,45 +11,85 @@ use crate::trusted_devices::TrustedDeviceRecord;
 
 use super::runtime::RemoteAccessRuntime;
 use super::session::AuthenticatedSession;
-use super::types::{RemoteAccessRequest, RemoteAccessResponse};
-use super::REMOTE_ACCESS_PORT;
+use super::types::RemoteAccessRequest;
 
 const MAX_REMOTE_ACCESS_CONNECTIONS: usize = 8;
 const REMOTE_ACCESS_IO_TIMEOUT: Duration = Duration::from_secs(15);
 
+/// 正在运行的远程工作区监听。调用 [`RemoteAccessListener::stop`] 或丢弃后，
+/// 接收线程退出并关闭端口；只有本机开启远程工作区时才会存在。
+#[derive(Debug)]
+pub struct RemoteAccessListener {
+    local_addr: SocketAddr,
+    stop: Arc<AtomicBool>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl RemoteAccessListener {
+    pub fn local_addr(&self) -> SocketAddr {
+        self.local_addr
+    }
+
+    /// 停止接收新连接，等待接收线程退出（端口随之关闭）。
+    pub fn stop(mut self) {
+        self.stop.store(true, Ordering::Release);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
+
+impl Drop for RemoteAccessListener {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+    }
+}
+
 pub fn start_remote_access_listener(
+    bind_addr: SocketAddr,
     runtime: Arc<Mutex<RemoteAccessRuntime>>,
     local_device_identity: LocalDeviceIdentity,
     trusted_devices: Arc<Mutex<Vec<TrustedDeviceRecord>>>,
-) -> Result<(), String> {
-    let listener = TcpListener::bind(("0.0.0.0", REMOTE_ACCESS_PORT))
-        .map_err(|error| format!("无法启动远程工作区监听：{error}"))?;
+) -> Result<RemoteAccessListener, String> {
+    let listener =
+        TcpListener::bind(bind_addr).map_err(|error| format!("无法启动远程工作区监听：{error}"))?;
     listener
         .set_nonblocking(true)
         .map_err(|error| format!("无法设置远程工作区监听状态：{error}"))?;
-    thread::Builder::new()
+    let local_addr = listener
+        .local_addr()
+        .map_err(|error| format!("无法读取远程工作区监听地址：{error}"))?;
+    let stop = Arc::new(AtomicBool::new(false));
+    let thread_stop = stop.clone();
+    let thread = thread::Builder::new()
         .name("nekodrop-remote-access".to_string())
         .spawn(move || {
             accept_remote_access_connections(
                 listener,
+                &thread_stop,
                 runtime,
                 local_device_identity,
                 trusted_devices,
             )
         })
         .map_err(|error| format!("无法启动远程工作区线程：{error}"))?;
-    Ok(())
+    Ok(RemoteAccessListener {
+        local_addr,
+        stop,
+        thread: Some(thread),
+    })
 }
 
 fn accept_remote_access_connections(
     listener: TcpListener,
+    stop: &AtomicBool,
     runtime: Arc<Mutex<RemoteAccessRuntime>>,
     local_device_identity: LocalDeviceIdentity,
     trusted_devices: Arc<Mutex<Vec<TrustedDeviceRecord>>>,
 ) {
     let active_connections = Arc::new(AtomicUsize::new(0));
     let mut last_trust_prune = Instant::now();
-    loop {
+    while !stop.load(Ordering::Acquire) {
         if last_trust_prune.elapsed() >= Duration::from_secs(2) {
             if let Ok(trusted_devices) = trusted_devices.lock() {
                 let trusted_ids = trusted_devices
@@ -115,6 +155,10 @@ fn handle_remote_access_request(
     local_device_identity: &LocalDeviceIdentity,
     trusted_devices: &Arc<Mutex<Vec<TrustedDeviceRecord>>>,
 ) -> Result<(), String> {
+    // 非阻塞监听接受的连接在 macOS/BSD 上会继承非阻塞标志，这里改回阻塞 + 超时。
+    stream
+        .set_nonblocking(false)
+        .map_err(|error| error.to_string())?;
     stream
         .set_nodelay(true)
         .map_err(|error| error.to_string())?;
@@ -140,7 +184,7 @@ fn handle_remote_access_request(
     )?;
     let request: RemoteAccessRequest =
         session.read_payload_once(&mut stream, MessageKind::AgentCommand)?;
-    verify_current_trust(&trusted_devices, &peer_identity)?;
+    verify_current_trust(trusted_devices, &peer_identity)?;
     let response = runtime
         .lock()
         .map_err(|error| error.to_string())?

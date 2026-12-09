@@ -84,6 +84,16 @@ impl LocalDeviceIdentity {
         };
         SignedSessionIdentityBinding::sign(binding, &signing_key).map_err(|error| error.message)
     }
+
+    /// 测试用：内存中生成一份新身份，不读写用户配置目录。
+    #[cfg(test)]
+    pub fn generate_for_tests() -> Self {
+        Self {
+            persisted: Arc::new(Mutex::new(
+                new_device_identity().expect("generate test device identity"),
+            )),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

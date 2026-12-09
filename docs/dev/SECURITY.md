@@ -147,9 +147,13 @@ Incoming dialog must show:
 
 ## Remote Workspace
 
-The remote workspace listener starts with the desktop app on TCP port `45822`. Requests use an authenticated encrypted session and require the caller's signed device identity to match a stored trusted-device public key. Pairing is the authorization boundary. A trusted peer can start the target OS's default shell, which runs as the logged-in desktop user and can access anything that account can access. The shell has no per-command approval prompt.
+The remote workspace is off by default. The target computer only listens on TCP port `45822` after its user turns on Settings → Remote Workspace; turning it off stops the listener, refuses requests that are already in flight and closes open terminal sessions. Pairing is no longer an authorization grant: it only authenticates. Requests use an authenticated encrypted session and require the caller's signed device identity to match a stored trusted-device public key.
 
-The file browser defaults to the target user's home directory. A trusted peer can select another existing absolute directory, and subsequent file operations stay within that selected root while rejecting traversal and symbolic-link paths. The shell is unrestricted by that file-browser root. Remote workspace currently uses direct LAN TCP and does not use the iroh relay path. The shell uses pipes rather than a PTY, so full-screen terminal applications and resize control are unsupported.
+The target user chooses the shared folder with their own system folder picker. The controller cannot send a root path, there is no home-directory fallback, and with no shared folder chosen every file request is refused. File operations stay inside the shared folder and reject traversal and symbolic-link paths. The controller only learns the shared folder's name, not its absolute path.
+
+The remote terminal is a separate switch, off by default and only available while remote workspace is on; turning it on asks for confirmation. A terminal runs the target OS's default shell as the logged-in desktop user and can access anything that account can access, regardless of the shared folder. It has no per-command approval prompt. Remote workspace currently uses direct LAN TCP and does not use the iroh relay path. The shell uses pipes rather than a PTY, so full-screen terminal applications and resize control are unsupported.
+
+Per-folder grants, approval prompts, an audit log and a PTY terminal are tracked in [#297](https://github.com/Hisakazu333/NekoLattice/issues/297).
 
 ## Overwrite Policy
 

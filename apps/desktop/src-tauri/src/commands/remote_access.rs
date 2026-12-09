@@ -27,13 +27,12 @@ pub struct RemoteAccessEntryDto {
     pub is_directory: bool,
     pub is_symlink: bool,
     pub size: u64,
-    pub modified_at_ms: Option<u128>,
+    pub modified_at_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, Serialize)]
 pub struct RemoteAccessWorkspaceDto {
     pub root_label: String,
-    pub root_path: String,
     pub current_path: String,
 }
 
@@ -67,35 +66,9 @@ pub fn remote_access_get_workspace(
     match request_remote_access(&state, &device_id, RemoteAccessRequest::GetWorkspace)? {
         RemoteAccessResponse::WorkspaceOpened {
             root_label,
-            root_path,
             current_path,
         } => Ok(RemoteAccessWorkspaceDto {
             root_label,
-            root_path,
-            current_path,
-        }),
-        _ => Err("远程设备返回了无效的工作区响应".to_string()),
-    }
-}
-
-#[tauri::command(async)]
-pub fn remote_access_set_workspace_root(
-    state: State<'_, AppState>,
-    device_id: String,
-    root_path: String,
-) -> Result<RemoteAccessWorkspaceDto, String> {
-    match request_remote_access(
-        &state,
-        &device_id,
-        RemoteAccessRequest::SelectWorkspaceRoot { root_path },
-    )? {
-        RemoteAccessResponse::WorkspaceOpened {
-            root_label,
-            root_path,
-            current_path,
-        } => Ok(RemoteAccessWorkspaceDto {
-            root_label,
-            root_path,
             current_path,
         }),
         _ => Err("远程设备返回了无效的工作区响应".to_string()),
@@ -334,8 +307,10 @@ fn request_remote_access(
         .map_err(|error| format!("无法解析远程设备地址：{error}"))?
         .next()
         .ok_or_else(|| "远程设备没有可连接的地址".to_string())?;
-    let mut stream = TcpStream::connect_timeout(&address, REMOTE_ACCESS_CONNECT_TIMEOUT)
-        .map_err(|error| format!("无法连接远程工作区：{error}"))?;
+    let mut stream =
+        TcpStream::connect_timeout(&address, REMOTE_ACCESS_CONNECT_TIMEOUT).map_err(|error| {
+            format!("无法连接远程工作区（目标电脑可能未在设置中开启远程工作区）：{error}")
+        })?;
     stream
         .set_nodelay(true)
         .map_err(|error| error.to_string())?;

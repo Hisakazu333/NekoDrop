@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::PathBuf;
 
-use nekodrop_core::{AppConfig, ReceivePolicy};
+use nekodrop_core::{AppConfig, ReceivePolicy, RemoteAccessHostConfig};
 use serde::{Deserialize, Serialize};
 
 use crate::device_identity::app_config_dir;
@@ -20,6 +20,9 @@ struct PersistedAppConfig {
     send_limit_kbps: Option<u32>,
     organize_receive_by_device: Option<bool>,
     iroh_receive_mode: Option<String>,
+    remote_access_enabled: Option<bool>,
+    remote_access_shared_root: Option<String>,
+    remote_access_terminal_enabled: Option<bool>,
 }
 
 pub fn load_app_config(device_name: &str) -> Result<AppConfig, String> {
@@ -73,6 +76,14 @@ fn app_config_from_json(device_name: &str, content: &str) -> Result<AppConfig, S
         .as_deref()
         .and_then(nekodrop_core::IrohReceiveMode::parse)
         .unwrap_or(nekodrop_core::IrohReceiveMode::Off);
+    // 缺省（旧配置文件）一律视为关闭：远程工作区必须由本机用户显式开启。
+    config.remote_access = RemoteAccessHostConfig {
+        enabled: persisted.remote_access_enabled.unwrap_or(false),
+        shared_root: persisted
+            .remote_access_shared_root
+            .filter(|root| !root.trim().is_empty()),
+        terminal_enabled: persisted.remote_access_terminal_enabled.unwrap_or(false),
+    };
 
     Ok(config)
 }
@@ -101,6 +112,9 @@ fn app_config_to_json(config: &AppConfig) -> Result<String, String> {
         send_limit_kbps: Some(config.send_limit_kbps),
         organize_receive_by_device: Some(config.organize_receive_by_device),
         iroh_receive_mode: Some(config.iroh_receive_mode.as_str().to_string()),
+        remote_access_enabled: Some(config.remote_access.enabled),
+        remote_access_shared_root: config.remote_access.shared_root.clone(),
+        remote_access_terminal_enabled: Some(config.remote_access.terminal_enabled),
     };
     serde_json::to_string_pretty(&persisted).map_err(|error| format!("无法序列化应用配置: {error}"))
 }
@@ -224,5 +238,44 @@ mod tests {
             restored.iroh_receive_mode,
             nekodrop_core::IrohReceiveMode::Off
         );
+    }
+
+    #[test]
+    fn older_config_files_keep_remote_access_disabled() {
+        let json = r#"{
+  "schema_version": 1,
+  "receive_dir": "/tmp/nekodrop",
+  "launch_at_login": false,
+  "tray_enabled": false,
+  "discovery_enabled": true,
+  "receive_policy": "always_ask"
+}"#;
+
+        let config = app_config_from_json("MacBook", json).unwrap();
+
+        assert_eq!(config.remote_access, RemoteAccessHostConfig::default());
+        assert!(!config.remote_access.enabled);
+        assert!(config.remote_access.shared_root.is_none());
+        assert!(!config.remote_access.terminal_enabled);
+    }
+
+    #[test]
+    fn remote_access_host_settings_roundtrip() {
+        let config = AppConfig {
+            remote_access: RemoteAccessHostConfig {
+                enabled: true,
+                shared_root: Some("/Users/me/Shared".to_string()),
+                terminal_enabled: true,
+            },
+            ..AppConfig::default()
+        };
+
+        let persisted = app_config_to_json(&config).unwrap();
+        let restored = app_config_from_json("这台电脑", &persisted).unwrap();
+        assert_eq!(restored.remote_access, config.remote_access);
+
+        let blank_root = persisted.replace("/Users/me/Shared", "  ");
+        let restored = app_config_from_json("这台电脑", &blank_root).unwrap();
+        assert!(restored.remote_access.shared_root.is_none());
     }
 }

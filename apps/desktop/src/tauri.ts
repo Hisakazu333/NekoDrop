@@ -67,7 +67,6 @@ type CommandName =
   | "handle_local_bridge_request"
   | "confirm_local_bridge_authorization"
   | "remote_access_get_workspace"
-  | "remote_access_set_workspace_root"
   | "remote_access_list_directory"
   | "remote_access_read_file"
   | "remote_access_write_file"
@@ -77,7 +76,12 @@ type CommandName =
   | "remote_access_start_terminal"
   | "remote_access_terminal_input"
   | "remote_access_poll_terminal"
-  | "remote_access_close_terminal";
+  | "remote_access_close_terminal"
+  | "get_remote_access_host_status"
+  | "set_remote_access_enabled"
+  | "select_remote_access_shared_root"
+  | "clear_remote_access_shared_root"
+  | "set_remote_access_terminal_enabled";
 
 export async function invokeCommand<T>(
   command: CommandName,

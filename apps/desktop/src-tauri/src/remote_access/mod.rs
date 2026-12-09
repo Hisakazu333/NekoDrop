@@ -1,18 +1,16 @@
 mod filesystem;
 mod host;
+mod host_control;
 mod runtime;
 mod session;
 mod shell;
 mod types;
 
 pub use filesystem::RemoteFileSystem;
-pub use host::start_remote_access_listener;
-pub use runtime::RemoteAccessRuntime;
+pub use host_control::{RemoteAccessHost, RemoteAccessHostStatus};
 pub(crate) use session::AuthenticatedSession;
-pub use shell::{ShellManager, MAX_SHELL_INPUT_BYTES};
 pub use types::{
-    DirectoryEntry, DirectoryEntryKind, RemoteAccessRequest, RemoteAccessResponse,
-    TerminalOutputChunk, TerminalOutputStream,
+    DirectoryEntryKind, RemoteAccessRequest, RemoteAccessResponse, TerminalOutputChunk,
 };
 
 pub const REMOTE_ACCESS_PORT: u16 = 45822;

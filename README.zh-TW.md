@@ -106,7 +106,7 @@ permissions.json permissions and import declarations
 ### 遠端工作區（實驗）
 
 > [!IMPORTANT]
-> 配對即授予遠端工作區權限。認證加密 `AgentCommand` / `AgentResult` 支援檔案與目標預設 Shell；Shell 以目標使用者權限執行，沒有逐命令批准，不受檔案面板根目錄限制。面板可切換其他絕對目錄，文字編輯上限 256 KiB。TCP 45822 僅應在可信裝置間使用，勿向公網暴露。stdin/stdout 管線非 PTY，不支援 vim/top 等全螢幕應用及終端機尺寸調整，亦未接入 iroh 遠端操作。需完善細粒度權限、隔離與稽核。
+> 遠端工作區預設關閉。目標電腦的使用者在設定中開啟，並以本機資料夾選擇器選定共享資料夾後，才會監聽 TCP 45822；配對本身不授予任何存取權，控制端無法指定或看到其他路徑。認證加密 `AgentCommand` / `AgentResult` 支援共享資料夾內的檔案操作，文字編輯上限 256 KiB。遠端終端機是單獨開關：以目標使用者權限執行，沒有逐命令批准，不受共享資料夾限制，只對完全可信的裝置開啟，勿向公網暴露此連接埠。stdin/stdout 管線非 PTY，不支援 vim/top 等全螢幕應用及終端機尺寸調整，亦未接入 iroh 遠端操作。需完善細粒度權限、隔離與稽核。
 
 ### NekoLattice MCP（規劃）
 

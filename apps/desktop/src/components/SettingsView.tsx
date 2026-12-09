@@ -8,6 +8,7 @@ import {
 import { ScrollFade, useScrollFade } from "@/ui/scrollFade";
 import { useAppContext } from "../context/AppContext";
 import { copyTextToClipboard } from "../context/helpers";
+import { RemoteAccessHostSettings } from "./RemoteAccessHostSettings";
 
 /**
  * 设置页。
@@ -161,6 +162,8 @@ export function SettingsView() {
             </div>
           </div>
         </section>
+
+        <RemoteAccessHostSettings />
 
         <section className="flex flex-col gap-2.5">
           <h3 className="text-body-medium text-text-primary">{t("本机与外观")}</h3>

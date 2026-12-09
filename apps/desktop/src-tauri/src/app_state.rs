@@ -12,7 +12,7 @@ use nekolink_protocol::{
 use crate::app_config::load_app_config;
 use crate::device_identity::{load_or_create_device_identity, LocalDeviceIdentity};
 use crate::local_bridge_authorizations::load_local_bridge_authorizations;
-use crate::remote_access::RemoteAccessRuntime;
+use crate::remote_access::RemoteAccessHost;
 use crate::transfer_history::{load_transfer_history, TransferHistoryRecord};
 use crate::trusted_devices::{load_trusted_devices, TrustedDeviceRecord};
 
@@ -256,7 +256,8 @@ pub struct AppState {
     pub receive_transfer_status: Arc<Mutex<Option<TransferStatusState>>>,
     pub last_receive_report: Arc<Mutex<Option<TransferReceiveReport>>>,
     pub local_bridge_runtime: Arc<LocalBridgeRuntimeState>,
-    pub remote_access_runtime: Arc<Mutex<RemoteAccessRuntime>>,
+    /// 远程工作区被控端：默认关闭，按本机设置启动或停止监听
+    pub remote_access_host: Arc<RemoteAccessHost>,
 }
 
 impl AppState {
@@ -266,7 +267,6 @@ impl AppState {
         let transfer_history = load_transfer_history()?;
         let config = load_app_config(&device_identity.device_name())?;
         let local_bridge_authorizations = load_local_bridge_authorizations(now_ms())?;
-        let remote_access_runtime = RemoteAccessRuntime::new_default()?;
 
         Ok(Self {
             config: Arc::new(Mutex::new(config)),
@@ -287,7 +287,7 @@ impl AppState {
             send_transfer_status: Arc::new(Mutex::new(None)),
             receive_transfer_status: Arc::new(Mutex::new(None)),
             last_receive_report: Arc::new(Mutex::new(None)),
-            remote_access_runtime: Arc::new(Mutex::new(remote_access_runtime)),
+            remote_access_host: Arc::new(RemoteAccessHost::lan()),
             local_bridge_runtime: Arc::new(LocalBridgeRuntimeState {
                 authorizations: Mutex::new(local_bridge_authorizations),
                 ..LocalBridgeRuntimeState::default()

@@ -32,6 +32,15 @@ impl IrohReceiveMode {
     }
 }
 
+/// 远程工作区被控端设置：默认全部关闭。配对不代表允许远程访问；
+/// 共享文件夹只能在本机选择，远程终端需要单独开启。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct RemoteAccessHostConfig {
+    pub enabled: bool,
+    pub shared_root: Option<String>,
+    pub terminal_enabled: bool,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AppConfig {
     pub device_name: String,
@@ -47,6 +56,8 @@ pub struct AppConfig {
     pub organize_receive_by_device: bool,
     /// 跨网收件（iroh）：off / direct / relay
     pub iroh_receive_mode: IrohReceiveMode,
+    /// 远程工作区被控端：默认关闭
+    pub remote_access: RemoteAccessHostConfig,
 }
 
 impl Default for AppConfig {
@@ -62,6 +73,7 @@ impl Default for AppConfig {
             send_limit_kbps: 0,
             organize_receive_by_device: false,
             iroh_receive_mode: IrohReceiveMode::Off,
+            remote_access: RemoteAccessHostConfig::default(),
         }
     }
 }

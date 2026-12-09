@@ -207,7 +207,7 @@ User-confirmed, time-limited and revocable authorization is required. Requests s
 Paired devices can use authenticated encrypted `AgentCommand` / `AgentResult` messages to browse and manipulate remote files or start the target system's default shell.
 
 > [!IMPORTANT]
-> Pairing currently grants remote workspace access. The shell executes with the target user's privileges, without per-command approval and without the file panel's root constraint. The file panel can switch to other absolute directories; text editing is limited to 256 KiB. TCP port 45822 listens for connections. Pair only fully trusted devices; never expose this port to the public internet.
+> Remote workspace is off by default. The target computer only listens on TCP port 45822 after its user turns it on in Settings and chooses a shared folder with their own folder picker; pairing alone grants no access, and the controller cannot choose or see other paths. Text editing is limited to 256 KiB. The remote terminal is a separate switch: it runs with the target user's privileges, without per-command approval and without the shared-folder constraint. Turn it on only for fully trusted devices; never expose this port to the public internet.
 >
 > The shell uses stdin/stdout pipes, not a PTY; full-screen programs such as vim and top and terminal resizing are not supported. Remote control over iroh is not integrated. Fine-grained permissions, isolation and operation auditing are prerequisites for formal agent integration.
 

@@ -84,7 +84,7 @@ impl RemoteFileSystem {
                 .modified()
                 .ok()
                 .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
-                .map(|duration| duration.as_millis());
+                .and_then(|duration| u64::try_from(duration.as_millis()).ok());
             entries.push(DirectoryEntry {
                 name,
                 path: path_to_wire(relative),

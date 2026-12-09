@@ -11,7 +11,6 @@ import { Button, Select, SelectItem, Textarea, cx } from "@/ui/controls";
 import { useAppContext } from "../context/AppContext";
 import { invokeCommand } from "../tauri";
 import { RemoteFileToolbar } from "./RemoteFileToolbar";
-import { RemoteWorkspaceRootPicker } from "./RemoteWorkspaceRootPicker";
 import { RemoteTerminalPanel } from "./RemoteTerminalPanel";
 import { displayName, entryContainsFile, formatSize, parentPath } from "./remoteWorkspaceUtils";
 
@@ -32,9 +31,9 @@ interface RemoteDirectory {
   truncated: boolean;
 }
 
+/** 共享文件夹由目标电脑在自己的设置里选择，这里只显示它的名称。 */
 interface RemoteWorkspaceInfo {
   root_label: string;
-  root_path: string;
   current_path: string;
 }
 
@@ -56,7 +55,6 @@ export function RemoteWorkspaceView() {
   const [directory, setDirectory] = useState<RemoteDirectory | null>(null);
   const [directoryPath, setDirectoryPath] = useState(".");
   const [rootLabel, setRootLabel] = useState("");
-  const [rootPath, setRootPath] = useState("");
   const [selectedEntry, setSelectedEntry] = useState<RemoteFileEntry | null>(null);
   const [selectedFile, setSelectedFile] = useState<RemoteTextFile | null>(null);
   const [draft, setDraft] = useState("");
@@ -122,7 +120,6 @@ export function RemoteWorkspaceView() {
     if (!selectedPeerId) {
       setDirectory(null);
       setRootLabel("");
-      setRootPath("");
       setDirectoryLoading(false);
       setSelectedEntry(null);
       setSelectedFile(null);
@@ -141,7 +138,6 @@ export function RemoteWorkspaceView() {
     }).then((workspace) => {
       if (!active) return;
       setRootLabel(workspace.root_label);
-      setRootPath(workspace.root_path);
       void loadDirectory(workspace.current_path);
     }).catch((cause) => {
       if (active) {
@@ -246,32 +242,6 @@ export function RemoteWorkspaceView() {
               {t("可信设备")}
             </span>
           )}
-          {selectedPeer && (
-            <RemoteWorkspaceRootPicker
-              deviceId={selectedPeer.id}
-              rootPath={rootPath}
-              onBeforeChange={() => {
-                const file = selectedFileRef.current;
-                return !file || draftRef.current === file.content ||
-                  window.confirm("文件尚未保存，确定切换工作目录吗？");
-              }}
-              onError={setError}
-              onChanged={(workspace) => {
-                directoryRequestRef.current++;
-                fileRequestRef.current++;
-                directoryPathRef.current = workspace.current_path;
-                selectedFileRef.current = null;
-                draftRef.current = "";
-                setRootLabel(workspace.root_label);
-                setRootPath(workspace.root_path);
-                setDirectoryPath(workspace.current_path);
-                setSelectedEntry(null);
-                setSelectedFile(null);
-                setDraft("");
-                void loadDirectory(workspace.current_path);
-              }}
-            />
-          )}
         </div>
         <div className="flex items-center gap-3">
           <Select
@@ -323,7 +293,7 @@ export function RemoteWorkspaceView() {
                 ? offlineTrustedCount > 0
                   ? t("{count} 台已配对设备当前离线。请在目标电脑打开 NekoDrop。", { count: offlineTrustedCount })
                   : t("先在设备页完成配对，再从工作区连接。")
-                : t("选择目标设备后即可浏览目录或启动目标系统 shell。")}
+                : t("目标电脑需先在设置中开启远程工作区并选择共享文件夹。")}
             </p>
             <Button variant="secondary" size="small" className="mt-4" onClick={() => setMode("devices")}>
               {t("管理设备")}

@@ -3,13 +3,11 @@ use serde::{Deserialize, Serialize};
 pub const MAX_FILE_CHUNK_BYTES: u32 = 1024 * 1024;
 pub const MAX_FILE_READ_BYTES: u32 = 256 * 1024;
 
+/// 控制端可发起的请求。没有「选择根目录」：共享文件夹只能由被控端用户在本机设置里选择（#296）。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "op", rename_all = "snake_case")]
 pub enum RemoteAccessRequest {
     GetWorkspace,
-    SelectWorkspaceRoot {
-        root_path: String,
-    },
     ListDirectory {
         path: String,
     },
@@ -67,7 +65,8 @@ pub struct DirectoryEntry {
     pub path: String,
     pub kind: DirectoryEntryKind,
     pub size: u64,
-    pub modified_unix_ms: Option<u128>,
+    /// u64 毫秒：u128 在内部标记枚举（`#[serde(tag = ...)]`）里无法反序列化。
+    pub modified_unix_ms: Option<u64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -86,9 +85,9 @@ pub struct TerminalOutputChunk {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum RemoteAccessResponse {
+    /// 只返回共享文件夹名称，不把被控端的绝对路径（含用户名等）发给控制端。
     WorkspaceOpened {
         root_label: String,
-        root_path: String,
         current_path: String,
     },
     Directory {
