@@ -58,12 +58,12 @@ PY
 | 文件 | 当前行数 | 拆分方向 |
 | --- | --- | --- |
 | `crates/nekolink-protocol/src/lib.rs` | 5219 | session traffic 已拆出；继续按 control frame / identity / pairing / cipher 拆 |
-| `crates/nekodrop-network/src/tcp_file.rs` | 3111 | 按帧读写、加密会话收发、resume 计划分文件 |
 | `apps/desktop/test/genericAdapterSample.test.mjs` | 2286 | 按被测行为拆分测试文件 |
 | `docs/examples/generic-adapter/generic-adapter.mjs` | 2268 | 示例按能力分节拆文件 |
 | `crates/nekodrop-storage/src/bundle.rs` | 2157 | 按暂存 / 导入 / 回滚 / 清理拆分 |
 
 已完成：`apps/desktop/src-tauri/src/commands/tests.rs`（原 6205 行）于 2026-12-09 按被测域拆为 `commands/tests/` 下 18 个测试模块与共享夹具 `fixtures.rs`，均在 500 行档内（#283）。
+已完成：`crates/nekodrop-network/src/tcp_file.rs`（原 3146 行）于 2026-12-10 拆为 `tcp_file/` 下的帧编解码、明文/加密收发、控制帧、握手、会话控制与 resume 模块，测试按关注点拆入 `tcp_file/tests/`，公开路径不变，均在 500 行档内（#286）。
 已完成：`apps/desktop/src-tauri/src/commands/local_bridge/queue.rs`（原 1550 行）于 2026-12-10 拆为 `local_bridge/queue/` 下的命令入口、队列操作、重试、预检、执行、结果记录与 worker 七个模块，均在 500 行档内（#287）。
 已完成：`crates/nekodrop-service/src/lib.rs`（原 3360 行）于 2026-12-10 拆为发送、接收入口、来件决策、会话编排、Bundle 暂存、传输计划、限速与文本暂存模块，测试按工作流拆入 `src/tests/`，公开 API 不变，均在 500 行档内（#285）。
 
