@@ -59,7 +59,6 @@ crates/nekolink-protocol/src/lib.rs
 apps/desktop/src/App.tsx
 apps/desktop/src/styles.css
 crates/nekodrop-network/src/tcp_file.rs
-crates/nekodrop-service/src/lib.rs
 ```
 
 These files can still receive small fixes, but new feature work should not make
