@@ -55,7 +55,6 @@ Current hotspots:
 
 ```text
 apps/desktop/src-tauri/src/commands/mod.rs
-crates/nekolink-protocol/src/lib.rs
 apps/desktop/src/App.tsx
 apps/desktop/src/styles.css
 ```
@@ -89,15 +88,14 @@ apps/desktop/src/styles/
   layout.css
   views.css
   components.css
-
-crates/nekolink-protocol/src/
-  envelope.rs
-  identity.rs
-  session.rs
-  bundle.rs
-  bridge.rs
-  crypto.rs
 ```
+
+`crates/nekolink-protocol/src/` is already split by contract: `envelope`,
+`errors`, `identity`, `pairing`, `device_keys`, `session_handshake`,
+`session_transcript`, `session_identity`, `session_keys`, `session_payload`,
+`session_traffic`, `transfer`, `bundle`, `bridge_request` and `bridge_event`.
+`lib.rs` only holds constants and re-exports, so `nekolink_protocol::X` paths
+stay stable. New protocol domains get their own module next to these.
 
 Do not split just to move code around. Split when the new boundary makes the
 next feature smaller, gives tests a clearer target, or keeps product code out of
