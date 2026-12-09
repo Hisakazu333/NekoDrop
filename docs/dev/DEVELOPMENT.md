@@ -130,7 +130,6 @@ Release 安装包必须从 tag 对应代码构建，不从临时工作区随手�
 
 ```text
 apps/desktop/src-tauri/src/commands/mod.rs
-crates/nekolink-protocol/src/lib.rs
 apps/desktop/src/App.tsx
 apps/desktop/src/styles.css
 ```
@@ -169,15 +168,9 @@ App.tsx
   -> views/DevicesView.tsx
   -> views/TransfersView.tsx
   -> views/SettingsView.tsx
-
-nekolink-protocol/src/lib.rs
-  -> envelope.rs
-  -> identity.rs
-  -> session.rs
-  -> bundle.rs
-  -> bridge.rs
-  -> crypto.rs
 ```
+
+`nekolink-protocol/src/` 已按契约拆分（#284）：`envelope`、`errors`、`identity`、`pairing`、`device_keys`、`session_handshake`、`session_transcript`、`session_identity`、`session_keys`、`session_payload`、`session_traffic`、`transfer`、`bundle`、`bridge_request`、`bridge_event`。`lib.rs` 只保留常量与重导出，`nekolink_protocol::X` 路径不变；新的协议域另建同级模块，不要再塞回 `lib.rs`。
 
 功能 PR 可以顺手做小范围拆分，但不要把一次 PR 变成大搬家。大拆分要单独开 `refactor/...` 分支，保证行为不变、测试先跑通。
 

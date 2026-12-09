@@ -119,7 +119,7 @@
 ```text
 V0.6.x
   工程结构治理：
-  当前分层还能继续演进，但桌面 commands、App.tsx、全局 CSS、协议 lib.rs、TCP file 和 service lib 已经是热点文件。后续功能迭代要边做边拆：新命令族进 commands/<area>.rs，新页面状态进 views/<View>.tsx，新协议域从 nekolink-protocol/src/lib.rs 拆出独立模块。目标不是重写，而是避免主线变成难维护的大文件堆。
+  当前分层还能继续演进，桌面 commands、App.tsx 和全局 CSS 仍是热点文件；协议 lib.rs、TCP file 和 service lib 已于 2026-12 按职责拆分（#284、#286、#285）。后续功能迭代要边做边拆：新命令族进 commands/<area>.rs，新页面状态进 views/<View>.tsx，新协议域在 nekolink-protocol/src/ 下另建同级模块。目标不是重写，而是避免主线变成难维护的大文件堆。
 
 V0.6
   桌面 LAN 互传已经进入 beta 收口：
