@@ -133,7 +133,6 @@ apps/desktop/src-tauri/src/commands/mod.rs
 crates/nekolink-protocol/src/lib.rs
 apps/desktop/src/App.tsx
 apps/desktop/src/styles.css
-crates/nekodrop-network/src/tcp_file.rs
 crates/nekodrop-service/src/lib.rs
 ```
 
