@@ -58,7 +58,6 @@ apps/desktop/src-tauri/src/commands/mod.rs
 crates/nekolink-protocol/src/lib.rs
 apps/desktop/src/App.tsx
 apps/desktop/src/styles.css
-crates/nekodrop-service/src/lib.rs
 ```
 
 These files can still receive small fixes, but new feature work should not make
