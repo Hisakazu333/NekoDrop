@@ -32,19 +32,23 @@ export function readInitialLocale(): Locale {
   try {
     const saved = normalizeLocale(window.localStorage.getItem(LOCALE_STORAGE_KEY));
     if (saved) return saved;
-    return normalizeLocale(window.navigator?.language) ?? "zh-CN";
   } catch {
-    return "zh-CN";
+    // Storage can be unavailable even when browser language preferences are readable.
   }
+  for (const preference of window.navigator?.languages ?? []) {
+    const locale = normalizeLocale(preference);
+    if (locale) return locale;
+  }
+  return normalizeLocale(window.navigator?.language) ?? "zh-CN";
 }
 
 export function writeLocale(locale: Locale) {
+  if (typeof document !== "undefined") {
+    document.documentElement.lang = locale;
+  }
   try {
     if (typeof window !== "undefined") {
       window.localStorage.setItem(LOCALE_STORAGE_KEY, locale);
-    }
-    if (typeof document !== "undefined") {
-      document.documentElement.lang = locale;
     }
   } catch {
     /* ignore storage failures */

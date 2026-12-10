@@ -7,7 +7,8 @@ import {
   LOCALE_OPTIONS,
   LOCALE_STORAGE_KEY,
   readInitialLocale,
-  translate
+  translate,
+  writeLocale
 } from "../src/i18n/index.ts";
 
 const headerSource = readFileSync(new URL("../src/components/StudioHeader.tsx", import.meta.url), "utf8");
@@ -63,4 +64,40 @@ test("header and settings expose zh-CN, zh-TW, and en language switching", () =>
     assert.match(settingsSource, new RegExp(`<SegmentedControlItem id="${id}">`));
   }
   assert.match(settingsSource, /setLocale\(next\)/);
+});
+
+test("readInitialLocale falls back to the first supported OS preference when storage is blocked", (t) => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, "window");
+  t.after(() => {
+    if (previous) Object.defineProperty(globalThis, "window", previous);
+    else delete globalThis.window;
+  });
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: {
+      get localStorage() { throw new Error("storage unavailable"); },
+      navigator: { language: "ja-JP", languages: ["ja-JP", "zh-HK", "en-US"] }
+    }
+  });
+  assert.equal(readInitialLocale(), "zh-TW");
+});
+
+test("writeLocale updates the document language even when storage is blocked", (t) => {
+  for (const property of ["window", "document"]) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, property);
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, property, previous);
+      else delete globalThis[property];
+    });
+  }
+  Object.defineProperty(globalThis, "window", {
+    configurable: true,
+    value: { localStorage: { setItem() { throw new Error("storage unavailable"); } } }
+  });
+  Object.defineProperty(globalThis, "document", {
+    configurable: true,
+    value: { documentElement: { lang: "zh-CN" } }
+  });
+  writeLocale("zh-TW");
+  assert.equal(globalThis.document.documentElement.lang, "zh-TW");
 });
