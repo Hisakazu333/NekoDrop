@@ -291,7 +291,7 @@ export function RemoteWorkspaceView() {
             <p className="mt-1 text-body-2-regular text-text-tertiary">
               {trustedPeers.length === 0
                 ? offlineTrustedCount > 0
-                  ? t("{count} 台已配对设备当前离线。请在目标电脑打开 NekoDrop。", { count: offlineTrustedCount })
+                  ? t("{count} 台已配对设备当前离线。请在目标电脑打开 NekoLattice。", { count: offlineTrustedCount })
                   : t("先在设备页完成配对，再从工作区连接。")
                 : t("目标电脑需先在设置中开启远程工作区并选择共享文件夹。")}
             </p>
